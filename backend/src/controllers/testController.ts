@@ -2,27 +2,23 @@ import { Request, Response } from 'express';
 import asyncHandler from 'express-async-handler';
 import { CreatorSearchService } from '../services/creatorSearchService';
 import { CreatorProfile } from '../models/CreatorProfile';
-import { CreatorSearchingData } from '../models/CreatorSearchingData';
 
 /**
- * @desc    Test endpoint to sync creators to search collection (no auth required for testing)
- * @route   POST /api/test/sync-creators
+ * @desc    Test endpoint to check search functionality with CreatorProfile directly
+ * @route   GET /api/test/search-test
  * @access  Public (for testing only)
  */
-export const testSyncCreators = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+export const testSearchFunctionality = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   try {
-    console.log('🧪 Test sync endpoint called');
+    console.log('🧪 Testing direct CreatorProfile search functionality');
     
-    // Get counts before sync
+    // Get counts of published creators
     const publishedCount = await CreatorProfile.countDocuments({
       status: 'published',
       'publishInfo.isPublished': true
     });
     
-    const beforeSyncCount = await CreatorSearchingData.countDocuments();
-    
     console.log(`📊 Found ${publishedCount} published creators`);
-    console.log(`📋 Search collection has ${beforeSyncCount} documents before sync`);
     
     if (publishedCount === 0) {
       res.status(200).json({
@@ -30,8 +26,7 @@ export const testSyncCreators = asyncHandler(async (req: Request, res: Response)
         message: 'No published creators found',
         data: {
           publishedCreators: 0,
-          searchCollectionBefore: beforeSyncCount,
-          searchCollectionAfter: beforeSyncCount
+          searchTest: 'No creators to test search with'
         }
       });
       return;
@@ -41,78 +36,60 @@ export const testSyncCreators = asyncHandler(async (req: Request, res: Response)
     const sampleCreators = await CreatorProfile.find({
       status: 'published',
       'publishInfo.isPublished': true
-    }).select('_id personalInfo.username personalInfo.firstName personalInfo.lastName').limit(5).lean();
+    }).select('_id personalInfo.username personalInfo.firstName personalInfo.lastName professionalInfo.categories').limit(5).lean();
     
     console.log('📝 Sample published creators:');
     sampleCreators.forEach((creator, index) => {
-      console.log(`${index + 1}. ID: ${creator._id}, Username: ${creator.personalInfo?.username || 'No username'}, Name: ${creator.personalInfo?.firstName} ${creator.personalInfo?.lastName}`);
+      console.log(`${index + 1}. ID: ${creator._id}, Username: ${creator.personalInfo?.username || 'No username'}, Name: ${creator.personalInfo?.firstName} ${creator.personalInfo?.lastName}, Categories: ${creator.professionalInfo?.categories?.join(', ') || 'None'}`);
     });
     
-    // Try to sync the first creator as a test
-    if (sampleCreators.length > 0) {
-      const testCreator = sampleCreators[0];
-      console.log(`🔄 Testing sync for: ${testCreator._id}`);
+    // Test search functionality
+    try {
+      const searchResult = await CreatorSearchService.searchCreators({
+        search: '', // Empty search to get all
+        limit: 5,
+        skip: 0,
+        sortBy: 'relevance'
+      });
       
-      try {
-        await CreatorSearchService.syncCreatorToSearchData(testCreator._id.toString());
-        console.log('✅ Test sync successful');
-        
-        // Check if it was actually synced
-        const syncedData = await CreatorSearchingData.findOne({
-          creatorProfileId: testCreator._id
-        }).lean();
-        
-        if (syncedData) {
-          console.log('🎯 Found synced data:', {
-            username: syncedData.username,
-            firstName: syncedData.firstName,
-            lastName: syncedData.lastName,
-            categories: syncedData.categories,
-            tags: syncedData.tags
-          });
-        } else {
-          console.log('❌ No synced data found after sync attempt');
-        }
-        
-        const afterSyncCount = await CreatorSearchingData.countDocuments();
+      console.log(`✅ Search test successful - found ${searchResult.creators.length} creators`);
         
         res.status(200).json({
           success: true,
-          message: 'Test sync completed successfully',
+        message: 'Direct search test completed successfully',
           data: {
             publishedCreators: publishedCount,
-            searchCollectionBefore: beforeSyncCount,
-            searchCollectionAfter: afterSyncCount,
-            testCreator: {
-              id: testCreator._id,
-              username: testCreator.personalInfo?.username,
-              synced: !!syncedData
-            },
-            syncedData: syncedData ? {
-              username: syncedData.username,
-              firstName: syncedData.firstName,
-              lastName: syncedData.lastName,
-              categories: syncedData.categories?.length || 0,
-              tags: syncedData.tags?.length || 0,
-              lastSyncedAt: syncedData.lastSyncedAt
-            } : null
+          searchResults: {
+            found: searchResult.creators.length,
+            total: searchResult.totalCount,
+            hasMore: searchResult.hasMore
+          },
+          sampleCreators: sampleCreators.map(creator => ({
+            id: creator._id,
+            username: creator.personalInfo?.username,
+            name: `${creator.personalInfo?.firstName || ''} ${creator.personalInfo?.lastName || ''}`.trim(),
+            categories: creator.professionalInfo?.categories || []
+          })),
+          searchSample: searchResult.creators.slice(0, 3).map((creator: any) => ({
+            id: creator._id,
+            username: creator.personalInfo?.username,
+            categories: creator.professionalInfo?.categories || []
+          }))
           }
         });
         return;
         
-      } catch (syncError) {
-        console.error('❌ Sync failed:', syncError);
+    } catch (searchError) {
+      console.error('❌ Search test failed:', searchError);
         res.status(500).json({
           success: false,
-          message: 'Sync failed',
-          error: syncError instanceof Error ? syncError.message : 'Unknown sync error',
+        message: 'Search test failed',
+        error: searchError instanceof Error ? searchError.message : 'Unknown search error',
           data: {
-            publishedCreators: publishedCount,
-            searchCollectionBefore: beforeSyncCount
+          publishedCreators: publishedCount
           }
         });
         return;
-      }
     }
     
   } catch (error) {
@@ -126,48 +103,177 @@ export const testSyncCreators = asyncHandler(async (req: Request, res: Response)
 });
 
 /**
- * @desc    Test endpoint to check search collection status
- * @route   GET /api/test/search-status
+ * @desc    Test endpoint to verify all published creators can be found
+ * @route   GET /api/test/all-published-creators
  * @access  Public (for testing only)
  */
-export const testSearchStatus = asyncHandler(async (req: Request, res: Response) => {
+export const testAllPublishedCreators = asyncHandler(async (req: Request, res: Response) => {
   try {
-    console.log('🔍 Checking search collection status');
+    console.log('🧪 Testing all published creators search');
+    
+    // Test the getAllPublishedCreators method
+    const allCreators = await CreatorSearchService.getAllPublishedCreators(100, 0);
+    
+    // Test search with empty query (should return all)
+    const emptySearch = await CreatorSearchService.searchCreators({
+      search: '',
+      limit: 100,
+      skip: 0
+    });
+    
+    // Test search with a common term
+    const commonSearch = await CreatorSearchService.searchCreators({
+      search: 'creator',
+      limit: 100,
+      skip: 0
+    });
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        allPublishedCreators: {
+          count: allCreators.totalCount,
+          returned: allCreators.creators.length,
+          hasMore: allCreators.hasMore
+        },
+        emptySearch: {
+          count: emptySearch.totalCount,
+          returned: emptySearch.creators.length,
+          hasMore: emptySearch.hasMore
+        },
+        commonSearch: {
+          count: commonSearch.totalCount,
+          returned: commonSearch.creators.length,
+          hasMore: commonSearch.hasMore
+        },
+        sampleCreators: allCreators.creators.slice(0, 5).map((creator: any) => ({
+          id: creator._id,
+          username: creator.personalInfo?.username,
+          name: `${creator.personalInfo?.firstName || ''} ${creator.personalInfo?.lastName || ''}`.trim(),
+          title: creator.professionalInfo?.title,
+          categories: creator.professionalInfo?.categories || [],
+          status: creator.status,
+          isPublished: creator.publishInfo?.isPublished
+        }))
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Test all published creators error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Test failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * @desc    Test endpoint for basic search functionality
+ * @route   GET /api/test/basic-search
+ * @access  Public (for testing only)
+ */
+export const testBasicSearch = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    console.log('🧪 Testing basic search functionality');
+    
+    const basicResults = await CreatorSearchService.testBasicSearch();
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        basicResults,
+        message: 'Basic search test completed - check console for detailed logs'
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Basic search test error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Basic search test failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * @desc    Test endpoint to debug search filters
+ * @route   GET /api/test/debug-search
+ * @access  Public (for testing only)
+ */
+export const testDebugSearch = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const { searchTerm = 'mohit' } = req.query;
+    
+    console.log('🧪 Testing debug search functionality');
+    
+    const debugResults = await CreatorSearchService.debugSearch(searchTerm as string);
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        searchTerm,
+        debugResults,
+        message: 'Debug search completed - check console for detailed logs'
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Debug search test error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Debug search test failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * @desc    Test endpoint to check creator profile status  
+ * @route   GET /api/test/creator-status
+ * @access  Public (for testing only)
+ */
+export const testCreatorStatus = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    console.log('🔍 Checking creator profile status');
     
     const publishedCount = await CreatorProfile.countDocuments({
       status: 'published',
       'publishInfo.isPublished': true
     });
     
-    const searchCount = await CreatorSearchingData.countDocuments();
-    const activeSearchCount = await CreatorSearchingData.countDocuments({ isActive: true });
+    const draftCount = await CreatorProfile.countDocuments({
+      status: 'draft'
+    });
+    
+    const totalCount = await CreatorProfile.countDocuments();
     
     // Get some sample data
-    const sampleSearchData = await CreatorSearchingData.find()
-      .select('username firstName lastName categories tags primaryPlatform lastSyncedAt creatorProfileId')
-      .limit(3)
-      .lean();
-    
     const samplePublishedData = await CreatorProfile.find({
       status: 'published',
       'publishInfo.isPublished': true
     })
     .select('_id personalInfo.username personalInfo.firstName personalInfo.lastName professionalInfo.categories')
-    .limit(3)
+    .limit(5)
     .lean();
     
     res.status(200).json({
       success: true,
       data: {
-        publishedCreators: publishedCount,
-        searchCollection: {
-          total: searchCount,
-          active: activeSearchCount,
-          inactive: searchCount - activeSearchCount
+        creatorProfiles: {
+          total: totalCount,
+          published: publishedCount,
+          draft: draftCount,
+          publishedPercentage: totalCount > 0 ? `${((publishedCount / totalCount) * 100).toFixed(1)}%` : '0%'
         },
-        syncCoverage: publishedCount > 0 ? `${((activeSearchCount / publishedCount) * 100).toFixed(1)}%` : '0%',
-        sampleSearchData,
-        samplePublishedData
+        samplePublishedCreators: samplePublishedData.map(creator => ({
+          id: creator._id,
+          username: creator.personalInfo?.username,
+          name: `${creator.personalInfo?.firstName || ''} ${creator.personalInfo?.lastName || ''}`.trim(),
+          categories: creator.professionalInfo?.categories || []
+        })),
+        searchMessage: 'Search now works directly with CreatorProfile collection - no separate search collection needed'
       }
     });
     

@@ -4386,9 +4386,9 @@ export function Dashboard() {
 
                   {(() => {
 
-                    const shouldShow = (showSearchResults || searchResults.length > 0) && searchQuery;
+                    const shouldShow = (showSearchResults || searchResults.length > 0 || liveSearchResults.length > 0) && searchQuery;
 
-                    console.log('🔍 Search dropdown condition:', { shouldShow, showSearchResults, searchQuery, searchResultsLength: searchResults.length });
+                    console.log('🔍 Search dropdown condition:', { shouldShow, showSearchResults, searchQuery, searchResultsLength: searchResults.length, liveSearchResultsLength: liveSearchResults.length });
 
                     return shouldShow;
 
@@ -4410,9 +4410,9 @@ export function Dashboard() {
 
                         <div className="p-4 text-center text-red-500">{searchError}</div>
 
-                      ) : searchResults.length > 0 ? (
+                      ) : (searchResults.length > 0 || liveSearchResults.length > 0) ? (
 
-                        searchResults.map((creator) => (
+                        [...searchResults, ...liveSearchResults].map((creator) => (
 
                           <div
 

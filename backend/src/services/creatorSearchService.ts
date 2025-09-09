@@ -1,198 +1,9 @@
-import { CreatorSearchingData, ICreatorSearchingData } from '../models/CreatorSearchingData';
 import { CreatorProfile, ICreatorProfile } from '../models/CreatorProfile';
 import mongoose from 'mongoose';
 
 export class CreatorSearchService {
   /**
-   * Sync creator profile data to search collection
-   * @param creatorProfileId - The creator profile ID to sync
-   */
-  static async syncCreatorToSearchData(creatorProfileId: string | mongoose.Types.ObjectId): Promise<void> {
-    try {
-      console.log(`🔄 CreatorSearchService: Starting sync for creator profile: ${creatorProfileId}`);
-      
-      // Find the creator profile with all necessary data
-      const creatorProfile = await CreatorProfile.findById(creatorProfileId).lean();
-      
-      if (!creatorProfile) {
-        console.error(`❌ CreatorSearchService: Creator profile not found: ${creatorProfileId}`);
-        throw new Error(`Creator profile not found: ${creatorProfileId}`);
-      }
-      
-      console.log(`📋 CreatorSearchService: Found creator profile`, {
-        id: creatorProfile._id,
-        status: creatorProfile.status,
-        isPublished: creatorProfile.publishInfo?.isPublished,
-        username: creatorProfile.personalInfo?.username
-      });
-      
-      // Only sync published profiles
-      if (creatorProfile.status !== 'published' || !creatorProfile.publishInfo?.isPublished) {
-        console.log(`⏭️ CreatorSearchService: Profile ${creatorProfileId} is not published (status: ${creatorProfile.status}, isPublished: ${creatorProfile.publishInfo?.isPublished}), skipping sync`);
-        return;
-      }
-      
-      // Extract features from all pricing packages
-      const features: string[] = [];
-      if (creatorProfile.pricing?.packages?.basic?.features) {
-        features.push(...creatorProfile.pricing.packages.basic.features);
-      }
-      if (creatorProfile.pricing?.packages?.standard?.features) {
-        features.push(...creatorProfile.pricing.packages.standard.features);
-      }
-      if (creatorProfile.pricing?.packages?.premium?.features) {
-        features.push(...creatorProfile.pricing.packages.premium.features);
-      }
-      
-      // Create search data object
-      const searchData: Partial<ICreatorSearchingData> = {
-        creatorProfileId: creatorProfile._id as any,
-        userId: creatorProfile.userId,
-        
-        // Personal Info
-        firstName: creatorProfile.personalInfo?.firstName,
-        lastName: creatorProfile.personalInfo?.lastName,
-        username: creatorProfile.personalInfo?.username,
-        location: {
-          state: creatorProfile.personalInfo?.location?.state,
-          country: creatorProfile.personalInfo?.location?.country
-        },
-        
-        // Professional Info
-        title: creatorProfile.professionalInfo?.title,
-        categories: creatorProfile.professionalInfo?.categories || [],
-        subcategories: creatorProfile.professionalInfo?.subcategories || [],
-        tags: creatorProfile.professionalInfo?.tags || [],
-        eventAvailability: creatorProfile.professionalInfo?.eventAvailability ? {
-          available: creatorProfile.professionalInfo.eventAvailability.available,
-          eventTypes: creatorProfile.professionalInfo.eventAvailability.eventTypes || [],
-          pricing: creatorProfile.professionalInfo.eventAvailability.pricing,
-          requirements: creatorProfile.professionalInfo.eventAvailability.requirements,
-          travelWillingness: creatorProfile.professionalInfo.eventAvailability.travelWillingness,
-          preferredLocations: creatorProfile.professionalInfo.eventAvailability.preferredLocations || [],
-          leadTime: creatorProfile.professionalInfo.eventAvailability.leadTime
-        } : undefined,
-        
-        // Social Media
-        primaryPlatform: creatorProfile.socialMedia?.primaryPlatform,
-        
-        // Pricing
-        features: features,
-        
-        // Additional display data
-        profileUrl: creatorProfile.profileUrl,
-        profileImage: creatorProfile.personalInfo?.profileImage,
-        bio: creatorProfile.personalInfo?.bio || creatorProfile.descriptionFaq?.briefDescription,
-        ratings: {
-          average: creatorProfile.metrics?.ratings?.average || 0,
-          count: creatorProfile.metrics?.ratings?.count || 0
-        },
-        
-        // Metadata
-        isActive: true,
-        lastSyncedAt: new Date()
-      };
-      
-      console.log(`💾 CreatorSearchService: About to upsert search data:`, {
-        creatorProfileId: creatorProfile._id,
-        username: searchData.username,
-        firstName: searchData.firstName,
-        lastName: searchData.lastName,
-        categories: searchData.categories,
-        tags: searchData.tags,
-        primaryPlatform: searchData.primaryPlatform,
-        featuresCount: searchData.features?.length || 0
-      });
-      
-      // Upsert the search data
-      const result = await CreatorSearchingData.findOneAndUpdate(
-        { creatorProfileId: creatorProfile._id },
-        searchData,
-        { 
-          upsert: true, 
-          new: true,
-          setDefaultsOnInsert: true 
-        }
-      );
-      
-      console.log(`✅ CreatorSearchService: Successfully synced creator profile ${creatorProfileId} to search data`);
-      console.log(`🎯 CreatorSearchService: Upsert result:`, {
-        id: result._id,
-        creatorProfileId: result.creatorProfileId,
-        username: result.username,
-        categories: result.categories,
-        tags: result.tags,
-        isActive: result.isActive,
-        lastSyncedAt: result.lastSyncedAt
-      });
-      
-    } catch (error) {
-      console.error(`Error syncing creator profile ${creatorProfileId} to search data:`, error);
-      throw error;
-    }
-  }
-  
-  /**
-   * Remove creator from search data when unpublished or deleted
-   * @param creatorProfileId - The creator profile ID to remove
-   */
-  static async removeCreatorFromSearchData(creatorProfileId: string | mongoose.Types.ObjectId): Promise<void> {
-    try {
-      console.log(`Removing creator profile ${creatorProfileId} from search data`);
-      
-      await CreatorSearchingData.findOneAndUpdate(
-        { creatorProfileId },
-        { isActive: false },
-        { new: true }
-      );
-      
-      console.log(`Successfully deactivated creator profile ${creatorProfileId} in search data`);
-      
-    } catch (error) {
-      console.error(`Error removing creator profile ${creatorProfileId} from search data:`, error);
-      throw error;
-    }
-  }
-  
-  /**
-   * Sync all published creator profiles to search data (for initial setup or bulk updates)
-   */
-  static async syncAllPublishedCreators(): Promise<void> {
-    try {
-      console.log('Starting bulk sync of all published creator profiles');
-      
-      const publishedProfiles = await CreatorProfile.find({
-        status: 'published',
-        'publishInfo.isPublished': true
-      }).select('_id').lean();
-      
-      console.log(`Found ${publishedProfiles.length} published profiles to sync`);
-      
-      // Sync in batches to avoid overwhelming the database
-      const batchSize = 10;
-      for (let i = 0; i < publishedProfiles.length; i += batchSize) {
-        const batch = publishedProfiles.slice(i, i + batchSize);
-        
-        await Promise.all(
-          batch.map(profile => 
-            this.syncCreatorToSearchData(profile._id.toString())
-              .catch(error => console.error(`Failed to sync profile ${profile._id}:`, error))
-          )
-        );
-        
-        console.log(`Synced batch ${Math.floor(i / batchSize) + 1} of ${Math.ceil(publishedProfiles.length / batchSize)}`);
-      }
-      
-      console.log('Completed bulk sync of all published creator profiles');
-      
-    } catch (error) {
-      console.error('Error during bulk sync of creator profiles:', error);
-      throw error;
-    }
-  }
-  
-  /**
-   * Search creators using the optimized search collection
+   * Search creators using CreatorProfile collection directly
    * @param searchQuery - Search parameters
    * @returns Search results
    */
@@ -218,38 +29,186 @@ export class CreatorSearchService {
         sortBy = 'ratings.average'
       } = searchQuery;
       
-      // Build the search filter
-      const filter: any = {
-        isActive: true
+      console.log('🔍 SIMPLIFIED SEARCH - Searching creators directly in CreatorProfile collection');
+      console.log('📋 SIMPLIFIED SEARCH - Search parameters:', { search, categories, tags, platform, location, limit, skip, sortBy });
+      
+      // SIMPLIFIED TEST: Just search by status published and search term
+      let filter: any = {
+        status: 'published'
       };
       
-      // Text search across multiple fields
+      // If there's a search term, add simple text search
       if (search && search.trim()) {
-        filter.$text = { $search: search.trim() };
+        const searchTerm = search.trim();
+        const searchRegex = new RegExp(searchTerm, 'i');
+        
+        console.log(`🔍 SIMPLIFIED SEARCH - Searching for: "${searchTerm}"`);
+        
+        // Simple search - just username, firstName, lastName
+        filter.$or = [
+          { 'personalInfo.username': searchRegex },
+          { 'personalInfo.firstName': searchRegex },
+          { 'personalInfo.lastName': searchRegex }
+        ];
+        
+        console.log('🔧 SIMPLIFIED SEARCH - Filter:', JSON.stringify(filter, null, 2));
+        
+        // Count all creators first
+        const allCreatorsCount = await CreatorProfile.countDocuments({});
+        console.log(`📊 SIMPLIFIED SEARCH - Total creators in database: ${allCreatorsCount}`);
+        
+        // Count published creators
+        const publishedCount = await CreatorProfile.countDocuments({ status: 'published' });
+        console.log(`📊 SIMPLIFIED SEARCH - Published creators: ${publishedCount}`);
+        
+        // Test the search filter
+        const searchCount = await CreatorProfile.countDocuments(filter);
+        console.log(`📊 SIMPLIFIED SEARCH - Creators matching search: ${searchCount}`);
+        
+        // Get sample creators matching search
+        const sampleResults = await CreatorProfile.find(filter)
+          .select('personalInfo.username personalInfo.firstName personalInfo.lastName status')
+          .limit(5)
+          .lean();
+        
+        console.log('📋 SIMPLIFIED SEARCH - Sample results:', sampleResults.map(c => ({
+          username: c.personalInfo?.username,
+          firstName: c.personalInfo?.firstName,
+          lastName: c.personalInfo?.lastName,
+          status: c.status
+        })));
+      } else {
+        console.log('🔧 SIMPLIFIED SEARCH - No search term, getting all published');
+      }
+      
+      // Enhanced text search across multiple fields
+      if (search && search.trim()) {
+        const searchTerm = search.trim();
+        const searchRegex = new RegExp(searchTerm, 'i');
+        
+        // Create comprehensive search conditions
+        const searchConditions = [
+          // Personal info fields
+          { 'personalInfo.username': searchRegex },
+          { 'personalInfo.firstName': searchRegex },
+          { 'personalInfo.lastName': searchRegex },
+          { 'personalInfo.bio': searchRegex },
+          { 'personalInfo.fullName': searchRegex },
+          
+          // Professional info fields
+          { 'professionalInfo.title': searchRegex },
+          { 'professionalInfo.categories': searchRegex },
+          { 'professionalInfo.subcategories': searchRegex },
+          { 'professionalInfo.tags': searchRegex },
+          { 'professionalInfo.contentTypes': searchRegex },
+          { 'professionalInfo.expertise': searchRegex },
+          { 'professionalInfo.skills.skill': searchRegex },
+          
+          // Description and FAQ fields
+          { 'descriptionFaq.briefDescription': searchRegex },
+          { 'descriptionFaq.longDescription': searchRegex },
+          { 'descriptionFaq.specialties': searchRegex },
+          { 'descriptionFaq.workProcess': searchRegex },
+          
+          // Location fields
+          { 'personalInfo.location.city': searchRegex },
+          { 'personalInfo.location.state': searchRegex },
+          { 'personalInfo.location.country': searchRegex },
+          
+          // Social media fields
+          { 'socialMedia.socialProfiles.instagram.handle': searchRegex },
+          { 'socialMedia.socialProfiles.youtube.handle': searchRegex },
+          { 'socialMedia.socialProfiles.twitter.handle': searchRegex },
+          { 'socialMedia.socialProfiles.facebook.handle': searchRegex },
+          { 'socialMedia.socialProfiles.linkedin.handle': searchRegex },
+          
+          // Portfolio and gallery fields
+          { 'galleryPortfolio.images.title': searchRegex },
+          { 'galleryPortfolio.images.description': searchRegex },
+          { 'galleryPortfolio.videos.title': searchRegex },
+          { 'galleryPortfolio.videos.description': searchRegex },
+          { 'portfolio.title': searchRegex },
+          { 'portfolio.description': searchRegex },
+          { 'portfolio.client': searchRegex },
+          { 'portfolio.category': searchRegex }
+        ];
+        
+        // Combine all conditions using $and
+        filter = {
+          status: 'published',
+          $and: [
+            {
+              $or: [
+                { 'publishInfo.isPublished': true },
+                { 'publishInfo.isPublished': { $exists: false } },
+                { 'publishInfo': { $exists: false } }
+              ]
+            },
+            {
+              $or: [
+                { isActive: { $ne: false } },
+                { isActive: { $exists: false } }
+              ]
+            },
+            { $or: searchConditions }
+          ]
+        };
+        
+        console.log(`🔍 Searching for: "${searchTerm}" across ${searchConditions.length} fields`);
+        console.log('🔧 Final search filter with text search:', JSON.stringify(filter, null, 2));
+      } else {
+        // No search term, just add publishInfo and isActive filters
+        filter = {
+          status: 'published',
+          $and: [
+            {
+              $or: [
+                { 'publishInfo.isPublished': true },
+                { 'publishInfo.isPublished': { $exists: false } },
+                { 'publishInfo': { $exists: false } }
+              ]
+            },
+            {
+              $or: [
+                { isActive: { $ne: false } },
+                { isActive: { $exists: false } }
+              ]
+            }
+          ]
+        };
+        console.log('🔧 Final filter without text search:', JSON.stringify(filter, null, 2));
       }
       
       // Category filter
       if (categories && categories.length > 0) {
-        filter.categories = { $in: categories };
+        filter['professionalInfo.categories'] = { $in: categories };
       }
       
       // Tags filter
       if (tags && tags.length > 0) {
-        filter.tags = { $in: tags };
+        filter['professionalInfo.tags'] = { $in: tags };
       }
       
-      // Platform filter
-      if (platform) {
-        filter.primaryPlatform = platform;
+      // Platform filter - check both primaryPlatform and social profiles
+      if (platform && platform !== 'All Platforms') {
+        const platformKey = platform.toLowerCase();
+        filter.$or = filter.$or ? [
+          ...filter.$or,
+          { 'socialMedia.primaryPlatform': platform },
+          { [`socialMedia.socialProfiles.${platformKey}.url`]: { $exists: true, $ne: '' } }
+        ] : [
+          { 'socialMedia.primaryPlatform': platform },
+          { [`socialMedia.socialProfiles.${platformKey}.url`]: { $exists: true, $ne: '' } }
+        ];
       }
       
       // Location filter
       if (location) {
         if (location.state) {
-          filter['location.state'] = new RegExp(location.state, 'i');
+          filter['personalInfo.location.state'] = new RegExp(location.state, 'i');
         }
         if (location.country) {
-          filter['location.country'] = new RegExp(location.country, 'i');
+          filter['personalInfo.location.country'] = new RegExp(location.country, 'i');
         }
       }
       
@@ -257,37 +216,43 @@ export class CreatorSearchService {
       let sortOptions: any = {};
       switch (sortBy) {
         case 'ratings.average':
-          sortOptions = { 'ratings.average': -1, 'ratings.count': -1 };
+          sortOptions = { 'metrics.ratings.average': -1, 'metrics.ratings.count': -1 };
           break;
         case 'createdAt':
           sortOptions = { createdAt: -1 };
           break;
         case 'relevance':
-          if (search) {
-            sortOptions = { score: { $meta: 'textScore' } };
-          } else {
-            sortOptions = { 'ratings.average': -1 };
-          }
+          sortOptions = { 'metrics.ratings.average': -1 };
           break;
         default:
-          sortOptions = { 'ratings.average': -1 };
+          sortOptions = { 'metrics.ratings.average': -1 };
       }
       
       // Execute search
-      let query = CreatorSearchingData.find(filter);
+      console.log('🚀 Executing MongoDB query...');
+      console.log('🔧 Final filter before query:', JSON.stringify(filter, null, 2));
       
-      if (search && sortBy === 'relevance') {
-        query = query.select({ score: { $meta: 'textScore' } });
-      }
-      
-      const results = await query
+      const results = await CreatorProfile.find(filter)
+        .populate('userId', 'fullName username avatar email')
+        .select('personalInfo professionalInfo descriptionFaq socialMedia pricing metrics verification')
         .sort(sortOptions)
         .skip(skip)
         .limit(limit)
         .lean();
       
       // Get total count for pagination
-      const totalCount = await CreatorSearchingData.countDocuments(filter);
+      const totalCount = await CreatorProfile.countDocuments(filter);
+      
+      console.log(`📊 Found ${results.length} creators out of ${totalCount} total`);
+      console.log('📋 Sample results:', results.slice(0, 3).map(r => ({
+        id: r._id,
+        username: r.personalInfo?.username,
+        firstName: r.personalInfo?.firstName,
+        lastName: r.personalInfo?.lastName,
+        status: r.status,
+        hasPublishInfo: !!r.publishInfo,
+        isPublished: r.publishInfo?.isPublished
+      })));
       
       return {
         creators: results,
@@ -297,6 +262,285 @@ export class CreatorSearchService {
       
     } catch (error) {
       console.error('Error searching creators:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all published creators without any filters
+   * @param limit - Maximum number of results
+   * @param skip - Number of results to skip
+   * @returns All published creators
+   */
+  static async getAllPublishedCreators(limit: number = 50, skip: number = 0) {
+    try {
+      console.log('📋 Getting all published creators');
+      
+      const filter = {
+        status: 'published',
+        $and: [
+          {
+            $or: [
+              { 'publishInfo.isPublished': true },
+              { 'publishInfo.isPublished': { $exists: false } },
+              { 'publishInfo': { $exists: false } }
+            ]
+          },
+          {
+            $or: [
+              { isActive: { $ne: false } },
+              { isActive: { $exists: false } }
+            ]
+          }
+        ]
+      };
+      
+      const results = await CreatorProfile.find(filter)
+        .populate('userId', 'fullName username avatar email')
+        .select('personalInfo professionalInfo descriptionFaq socialMedia pricing metrics verification')
+        .sort({ 'metrics.ratings.average': -1, createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean();
+      
+      const totalCount = await CreatorProfile.countDocuments(filter);
+      
+      console.log(`📊 Found ${results.length} published creators out of ${totalCount} total`);
+      
+      return {
+        creators: results,
+        totalCount,
+        hasMore: skip + limit < totalCount
+      };
+      
+    } catch (error) {
+      console.error('Error getting all published creators:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Search creators with fallback to show all if no results
+   * @param searchQuery - Search parameters
+   * @returns Search results with fallback
+   */
+  static async searchCreatorsWithFallback(searchQuery: {
+    search?: string;
+    categories?: string[];
+    tags?: string[];
+    platform?: string;
+    location?: { state?: string; country?: string };
+    limit?: number;
+    skip?: number;
+    sortBy?: string;
+  }) {
+    try {
+      console.log('🔄 Starting search with fallback mechanism...');
+      console.log('📋 Fallback search query:', searchQuery);
+      
+      // First try the normal search
+      const searchResult = await this.searchCreators(searchQuery);
+      console.log(`🔍 Initial search found ${searchResult.creators.length} creators`);
+      
+      // If no results found and there's a search term, try with fallback
+      if (searchResult.creators.length === 0 && searchQuery.search && searchQuery.search.trim()) {
+        console.log('🔍 No results found, trying fallback search...');
+        
+        // Try a broader search without some filters
+        const fallbackQuery = {
+          ...searchQuery,
+          categories: undefined as string[] | undefined, // Remove category filter
+          tags: undefined as string[] | undefined, // Remove tags filter
+          platform: undefined as string | undefined // Remove platform filter
+        };
+        
+        console.log('🔧 Fallback query (removed filters):', fallbackQuery);
+        const fallbackResult = await this.searchCreators(fallbackQuery);
+        console.log(`🔍 Fallback search found ${fallbackResult.creators.length} creators`);
+        
+        if (fallbackResult.creators.length > 0) {
+          console.log(`✅ Fallback search found ${fallbackResult.creators.length} creators`);
+          return fallbackResult;
+        }
+        
+        // If still no results, return all published creators
+        console.log('🔍 Still no results, returning all published creators...');
+        const allCreatorsResult = await this.getAllPublishedCreators(searchQuery.limit || 20, searchQuery.skip || 0);
+        console.log(`📋 All published creators: ${allCreatorsResult.creators.length} found`);
+        return allCreatorsResult;
+      }
+      
+      console.log(`✅ Returning initial search result: ${searchResult.creators.length} creators`);
+      return searchResult;
+      
+    } catch (error) {
+      console.error('Error in search with fallback:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Simple test method to check if creators exist
+   * @returns Basic creator count information
+   */
+  static async testBasicSearch() {
+    try {
+      console.log('🧪 Testing basic creator search...');
+      
+      // Test 1: Count all creators
+      const allCreators = await CreatorProfile.countDocuments({});
+      console.log(`📊 Total creators in database: ${allCreators}`);
+      
+      // Test 2: Count published creators with old filter
+      const oldFilter = {
+        status: 'published',
+        'publishInfo.isPublished': true,
+        isActive: { $ne: false }
+      };
+      const oldFilterCount = await CreatorProfile.countDocuments(oldFilter);
+      console.log(`📊 Published creators (old filter): ${oldFilterCount}`);
+      
+      // Test 3: Count published creators with new flexible filter
+      const newFilter = {
+        status: 'published',
+        $or: [
+          { 'publishInfo.isPublished': true },
+          { 'publishInfo.isPublished': { $exists: false } },
+          { 'publishInfo': { $exists: false } }
+        ],
+        isActive: { $ne: false }
+      };
+      const newFilterCount = await CreatorProfile.countDocuments(newFilter);
+      console.log(`📊 Published creators (new filter): ${newFilterCount}`);
+      
+      // Test 4: Search for "mohit" with new filter
+      const mohitFilter = {
+        ...newFilter,
+        $and: [
+          { $or: [
+            { 'personalInfo.username': new RegExp('mohit', 'i') },
+            { 'personalInfo.firstName': new RegExp('mohit', 'i') },
+            { 'personalInfo.lastName': new RegExp('mohit', 'i') }
+          ]}
+        ]
+      };
+      const mohitCount = await CreatorProfile.countDocuments(mohitFilter);
+      console.log(`🔍 Creators matching "mohit": ${mohitCount}`);
+      
+      // Test 5: Get sample creators
+      const sampleCreators = await CreatorProfile.find(newFilter)
+        .select('personalInfo.username personalInfo.firstName personalInfo.lastName status publishInfo')
+        .limit(5)
+        .lean();
+      
+      console.log('📋 Sample published creators:', sampleCreators.map(c => ({
+        username: c.personalInfo?.username,
+        firstName: c.personalInfo?.firstName,
+        lastName: c.personalInfo?.lastName,
+        status: c.status,
+        hasPublishInfo: !!c.publishInfo,
+        isPublished: c.publishInfo?.isPublished
+      })));
+      
+      return {
+        allCreators,
+        oldFilterCount,
+        newFilterCount,
+        mohitCount,
+        sampleCreators: sampleCreators.length
+      };
+      
+    } catch (error) {
+      console.error('Error in basic search test:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Debug method to test search filters
+   * @param searchTerm - Search term to test
+   * @returns Debug information about the search
+   */
+  static async debugSearch(searchTerm: string = 'mohit') {
+    try {
+      console.log(`🔍 Debug search for: "${searchTerm}"`);
+      
+      // Test the flexible filter
+      const flexibleFilter = {
+        status: 'published',
+        $or: [
+          { 'publishInfo.isPublished': true },
+          { 'publishInfo.isPublished': { $exists: false } },
+          { 'publishInfo': { $exists: false } }
+        ],
+        isActive: { $ne: false }
+      };
+      
+      // Test the old restrictive filter
+      const restrictiveFilter = {
+        status: 'published',
+        'publishInfo.isPublished': true,
+        isActive: { $ne: false }
+      };
+      
+      const flexibleResults = await CreatorProfile.find(flexibleFilter).countDocuments();
+      const restrictiveResults = await CreatorProfile.find(restrictiveFilter).countDocuments();
+      
+      console.log(`📊 Flexible filter found: ${flexibleResults} creators`);
+      console.log(`📊 Restrictive filter found: ${restrictiveResults} creators`);
+      
+      // Test with search term
+      if (searchTerm) {
+        const searchRegex = new RegExp(searchTerm, 'i');
+        const searchFilter = {
+          ...flexibleFilter,
+          $and: [
+            { $or: flexibleFilter.$or },
+            { $or: [
+              { 'personalInfo.username': searchRegex },
+              { 'personalInfo.firstName': searchRegex },
+              { 'personalInfo.lastName': searchRegex }
+            ]}
+          ]
+        };
+        
+        const searchResults = await CreatorProfile.find(searchFilter).countDocuments();
+        console.log(`🔍 Search for "${searchTerm}" found: ${searchResults} creators`);
+        
+        // Get sample results
+        const sampleResults = await CreatorProfile.find(searchFilter)
+          .select('personalInfo.username personalInfo.firstName personalInfo.lastName status publishInfo')
+          .limit(3)
+          .lean();
+        
+        console.log(`📋 Sample results:`, sampleResults.map(r => ({
+          username: r.personalInfo?.username,
+          firstName: r.personalInfo?.firstName,
+          lastName: r.personalInfo?.lastName,
+          status: r.status,
+          hasPublishInfo: !!r.publishInfo,
+          isPublished: r.publishInfo?.isPublished
+        })));
+      }
+      
+      return {
+        flexibleFilter: flexibleResults,
+        restrictiveFilter: restrictiveResults,
+        searchResults: searchTerm ? await CreatorProfile.find({
+          ...flexibleFilter,
+          $and: [
+            { $or: flexibleFilter.$or },
+            { $or: [
+              { 'personalInfo.username': new RegExp(searchTerm, 'i') },
+              { 'personalInfo.firstName': new RegExp(searchTerm, 'i') },
+              { 'personalInfo.lastName': new RegExp(searchTerm, 'i') }
+            ]}
+          ]
+        }).countDocuments() : 0
+      };
+      
+    } catch (error) {
+      console.error('Error in debug search:', error);
       throw error;
     }
   }

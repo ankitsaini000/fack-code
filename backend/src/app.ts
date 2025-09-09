@@ -11,7 +11,6 @@ import searchHistoryRoutes from './routes/searchHistoryRoutes';
 import savedPromotionRoutes from './routes/savedPromotionRoutes';
 import phoneAuthRoutes from './routes/phoneAuthRoutes';
 import paymentVerificationRoutes from './routes/paymentVerificationRoutes';
-import syncRoutes from './routes/syncRoutes';
 import testRoutes from './routes/testRoutes';
 
 const app = express();
@@ -38,7 +37,6 @@ app.use('/api/search-history', searchHistoryRoutes);
 app.use('/api/saved-promotions', savedPromotionRoutes);
 app.use('/api/auth/phone', phoneAuthRoutes);
 app.use('/api/payment-verifications', paymentVerificationRoutes);
-app.use('/api/sync', syncRoutes);
 app.use('/api/test', testRoutes);
 
 export default app;

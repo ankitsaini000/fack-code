@@ -16,7 +16,6 @@ const searchHistoryRoutes_1 = __importDefault(require("./routes/searchHistoryRou
 const savedPromotionRoutes_1 = __importDefault(require("./routes/savedPromotionRoutes"));
 const phoneAuthRoutes_1 = __importDefault(require("./routes/phoneAuthRoutes"));
 const paymentVerificationRoutes_1 = __importDefault(require("./routes/paymentVerificationRoutes"));
-const syncRoutes_1 = __importDefault(require("./routes/syncRoutes"));
 const testRoutes_1 = __importDefault(require("./routes/testRoutes"));
 const app = (0, express_1.default)();
 // Middleware
@@ -39,6 +38,5 @@ app.use('/api/search-history', searchHistoryRoutes_1.default);
 app.use('/api/saved-promotions', savedPromotionRoutes_1.default);
 app.use('/api/auth/phone', phoneAuthRoutes_1.default);
 app.use('/api/payment-verifications', paymentVerificationRoutes_1.default);
-app.use('/api/sync', syncRoutes_1.default);
 app.use('/api/test', testRoutes_1.default);
 exports.default = app;
