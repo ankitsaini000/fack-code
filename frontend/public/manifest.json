@@ -1,0 +1,20 @@
+{
+  "name": "Creator Platform",
+  "short_name": "Creator Platform",
+  "description": "A platform connecting creators with brands",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/next.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "serviceworker": {
+    "src": "/sw.js",
+    "scope": "/"
+  }
+} 

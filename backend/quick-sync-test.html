@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quick Sync Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .result { background: #f8f9fa; border: 1px solid #dee2e6; padding: 15px; margin: 10px 0; border-radius: 4px; white-space: pre-wrap; font-family: monospace; }
+        .success { border-color: #28a745; background-color: #d4edda; }
+        .error { border-color: #dc3545; background-color: #f8d7da; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quick Creator Search Sync Test</h1>
+    
+    <button onclick="testDeployment()">Test if New Code is Deployed</button>
+    <button onclick="testSync()">Test Sync Functionality</button>
+    <button onclick="checkSearchCollection()">Check Search Collection</button>
+    
+    <div id="results"></div>
+
+    <script>
+        const API_BASE = 'https://rwew.onrender.com/api';
+        
+        function showResult(message, isError = false) {
+            const div = document.createElement('div');
+            div.className = `result ${isError ? 'error' : 'success'}`;
+            div.textContent = message;
+            document.getElementById('results').appendChild(div);
+        }
+        
+        async function testDeployment() {
+            showResult('🔍 Testing if new code is deployed...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/test/search-status`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult(`✅ NEW CODE IS DEPLOYED!\n\nSearch Collection Status:\n${JSON.stringify(data.data, null, 2)}`);
+                } else {
+                    showResult(`❌ NEW CODE NOT DEPLOYED YET\n\nStatus: ${response.status}\nError: ${response.statusText}\n\nThis means the sync functionality is not available yet.`, true);
+                }
+            } catch (error) {
+                showResult(`❌ Error testing deployment: ${error.message}`, true);
+            }
+        }
+        
+        async function testSync() {
+            showResult('🔄 Testing sync functionality...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/test/sync-creators`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult(`✅ SYNC TEST SUCCESSFUL!\n\nResult:\n${JSON.stringify(data, null, 2)}`);
+                } else {
+                    const errorText = await response.text();
+                    showResult(`❌ Sync test failed: ${response.status}\n${errorText}`, true);
+                }
+            } catch (error) {
+                showResult(`❌ Error testing sync: ${error.message}`, true);
+            }
+        }
+        
+        async function checkSearchCollection() {
+            showResult('📊 Checking search collection data...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/creators?limit=3`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    const result = {
+                        searchMethod: data.searchMethod || 'not specified',
+                        totalCreators: data.count || data.data?.length || 0,
+                        usingOptimizedSearch: data.searchMethod === 'optimized_search_collection',
+                        sampleCreators: data.data ? data.data.map(c => ({
+                            username: c.username || c.personalInfo?.username,
+                            name: c.fullName || c.name,
+                            categories: c.professionalInfo?.categories || []
+                        })) : []
+                    };
+                    
+                    if (result.usingOptimizedSearch) {
+                        showResult(`🎉 SEARCH COLLECTION IS WORKING!\n\n${JSON.stringify(result, null, 2)}`);
+                    } else {
+                        showResult(`⚠️ Search collection not active yet\n\n${JSON.stringify(result, null, 2)}`, true);
+                    }
+                } else {
+                    showResult(`❌ Could not check search collection: ${response.status}`, true);
+                }
+            } catch (error) {
+                showResult(`❌ Error checking search collection: ${error.message}`, true);
+            }
+        }
+        
+        // Auto-test on page load
+        window.onload = function() {
+            testDeployment();
+        };
+    </script>
+</body>
+</html>

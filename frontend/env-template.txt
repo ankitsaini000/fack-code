@@ -1,0 +1,36 @@
+# Copy this file to .env.local and fill in your Firebase credentials
+
+# Firebase Configuration
+NEXT_PUBLIC_FIREBASE_API_KEY=your-api-key-here
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project-id.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project-id.appspot.com
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
+NEXT_PUBLIC_FIREBASE_APP_ID=your-app-id-here
+
+# Razorpay Configuration
+RAZORPAY_KEY_ID=your-razorpay-key-id-here
+RAZORPAY_KEY_SECRET=your-razorpay-key-secret-here
+NEXT_PUBLIC_RAZORPAY_KEY_ID=your-razorpay-key-id-here
+
+# reCAPTCHA Enterprise Configuration (Optional - for better security)
+NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY=your-recaptcha-enterprise-site-key-here
+
+# API Configuration
+# For Production (Vercel deployment):
+NEXT_PUBLIC_API_URL=https://rwew.onrender.com/api
+
+# Frontend URL (for redirects, callbacks, etc.)
+NEXT_PUBLIC_FRONTEND_URL=https://row-eight-weld.vercel.app
+
+# For Local Development (uncomment the lines below and comment the lines above):
+# NEXT_PUBLIC_API_URL=http://localhost:5001/api
+# NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
+
+# Instructions:
+# 1. Copy this file to .env.local
+# 2. Replace the placeholder values with your actual Firebase project credentials
+# 3. For Razorpay: Get your API keys from Razorpay Dashboard (https://dashboard.razorpay.com/)
+# 4. For reCAPTCHA Enterprise: Get your site key from Google Cloud Console
+# 5. Make sure .env.local is in your .gitignore file
+# 6. Restart your development server after making changes

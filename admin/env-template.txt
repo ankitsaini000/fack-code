@@ -1,0 +1,17 @@
+# Admin Panel Environment Configuration
+# Copy this file to .env.local and fill in your actual values
+
+# API Configuration
+NEXT_PUBLIC_API_URL=https://rwew.onrender.com/api
+
+# Frontend URL (for redirects, callbacks, etc.)
+NEXT_PUBLIC_FRONTEND_URL=https://row-eight-weld.vercel.app
+
+# For Local Development (uncomment the lines below and comment the lines above):
+# NEXT_PUBLIC_API_URL=http://localhost:5001/api
+# NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
+
+# Instructions:
+# 1. Copy this file to .env.local
+# 2. Adjust URLs based on your environment
+# 3. Restart your development server after making changes

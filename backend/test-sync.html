@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creator Search Sync Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success {
+            border-color: #28a745;
+            background-color: #d4edda;
+        }
+        .error {
+            border-color: #dc3545;
+            background-color: #f8d7da;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Creator Search Collection Sync Test</h1>
+        <p>This page helps test the new creator search collection functionality.</p>
+        
+        <div>
+            <h3>Step 1: Check Current Status</h3>
+            <button onclick="checkStatus()">Check Search Collection Status</button>
+            <div id="statusResult"></div>
+        </div>
+        
+        <div>
+            <h3>Step 2: Sync Creators to Search Collection</h3>
+            <button onclick="syncCreators()">Sync Creators to Search Collection</button>
+            <div id="syncResult"></div>
+        </div>
+        
+        <div>
+            <h3>Step 3: Test Search Functionality</h3>
+            <button onclick="testSearch()">Test Search API</button>
+            <div id="searchResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://rwew.onrender.com/api';
+        
+        function showLoading(elementId) {
+            document.getElementById(elementId).innerHTML = '<div class="result loading">Loading...</div>';
+        }
+        
+        function showResult(elementId, data, isError = false) {
+            const className = isError ? 'result error' : 'result success';
+            document.getElementById(elementId).innerHTML = `<div class="${className}">${JSON.stringify(data, null, 2)}</div>`;
+        }
+        
+        async function checkStatus() {
+            showLoading('statusResult');
+            try {
+                const response = await fetch(`${API_BASE}/test/search-status`);
+                const data = await response.json();
+                showResult('statusResult', data, !response.ok);
+            } catch (error) {
+                showResult('statusResult', { error: error.message }, true);
+            }
+        }
+        
+        async function syncCreators() {
+            showLoading('syncResult');
+            try {
+                const response = await fetch(`${API_BASE}/test/sync-creators`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const data = await response.json();
+                showResult('syncResult', data, !response.ok);
+            } catch (error) {
+                showResult('syncResult', { error: error.message }, true);
+            }
+        }
+        
+        async function testSearch() {
+            showLoading('searchResult');
+            try {
+                const response = await fetch(`${API_BASE}/creators?searchQuery=creator&limit=5`);
+                const data = await response.json();
+                
+                // Check if the response includes searchMethod to see if new search collection is being used
+                const searchMethod = data.searchMethod || 'not_specified';
+                const result = {
+                    searchMethod: searchMethod,
+                    totalResults: data.count || data.data?.length || 0,
+                    sampleResults: data.data ? data.data.slice(0, 3).map(creator => ({
+                        id: creator._id,
+                        username: creator.username,
+                        name: creator.fullName || creator.name,
+                        categories: creator.professionalInfo?.categories || []
+                    })) : []
+                };
+                
+                showResult('searchResult', result, !response.ok);
+            } catch (error) {
+                showResult('searchResult', { error: error.message }, true);
+            }
+        }
+        
+        // Auto-check status on page load
+        window.onload = function() {
+            checkStatus();
+        };
+    </script>
+</body>
+</html>

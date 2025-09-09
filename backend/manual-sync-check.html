@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creator Search Sync Status</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 8px;
+            font-size: 14px;
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success { border-color: #28a745; background-color: #d4edda; }
+        .error { border-color: #dc3545; background-color: #f8d7da; }
+        .warning { border-color: #ffc107; background-color: #fff3cd; }
+        .loading { color: #666; font-style: italic; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin: 2px;
+        }
+        .status-success { background: #d4edda; color: #155724; }
+        .status-warning { background: #fff3cd; color: #856404; }
+        .status-error { background: #f8d7da; color: #721c24; }
+        .info-box {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Creator Search Collection Status</h1>
+        <div class="info-box">
+            <strong>Purpose:</strong> This page checks if creator profiles are being stored in the optimized search collection.
+            <br><strong>Expected:</strong> After publishing a creator profile, data should appear in the search collection.
+        </div>
+        
+        <div>
+            <button onclick="checkCurrentStatus()">🔍 Check Current Status</button>
+            <button onclick="testCreatorSync()">🔄 Test Creator Sync</button>
+            <button onclick="testSearchAPI()">🔎 Test Search API</button>
+            <button onclick="checkSpecificCreator()">👤 Check Specific Creator</button>
+        </div>
+        
+        <div id="statusDisplay"></div>
+    </div>
+
+    <div class="container">
+        <h2>📋 Detailed Results</h2>
+        <div id="detailedResults"></div>
+    </div>
+
+    <div class="container">
+        <h2>🛠️ Manual Sync Options</h2>
+        <p>If the search collection is empty, try these options:</p>
+        <button onclick="manualSyncAll()">🔄 Sync All Published Creators</button>
+        <button onclick="checkBackendVersion()">📊 Check Backend Version</button>
+        <div id="syncResults"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://rwew.onrender.com/api';
+        
+        function showLoading(elementId) {
+            document.getElementById(elementId).innerHTML = '<div class="result loading">⏳ Loading...</div>';
+        }
+        
+        function showResult(elementId, data, type = 'success') {
+            const className = `result ${type}`;
+            const content = typeof data === 'object' ? JSON.stringify(data, null, 2) : data;
+            document.getElementById(elementId).innerHTML = `<div class="${className}">${content}</div>`;
+        }
+        
+        function addResult(elementId, data, type = 'success') {
+            const className = `result ${type}`;
+            const content = typeof data === 'object' ? JSON.stringify(data, null, 2) : data;
+            const existing = document.getElementById(elementId).innerHTML;
+            document.getElementById(elementId).innerHTML = existing + `<div class="${className}">${content}</div>`;
+        }
+        
+        async function checkCurrentStatus() {
+            showLoading('statusDisplay');
+            
+            const statusSummary = {
+                timestamp: new Date().toISOString(),
+                checks: {}
+            };
+            
+            try {
+                // Check if test endpoints exist
+                console.log('🔍 Checking test endpoints...');
+                const testStatusResponse = await fetch(`${API_BASE}/test/search-status`);
+                
+                if (testStatusResponse.ok) {
+                    const testData = await testStatusResponse.json();
+                    statusSummary.checks.testEndpoint = '✅ Available';
+                    statusSummary.searchCollectionStatus = testData.data;
+                } else {
+                    statusSummary.checks.testEndpoint = '❌ Not Available (Code not deployed)';
+                }
+                
+                // Check regular creators API
+                const creatorsResponse = await fetch(`${API_BASE}/creators?limit=5`);
+                if (creatorsResponse.ok) {
+                    const creatorsData = await creatorsResponse.json();
+                    statusSummary.checks.creatorsAPI = '✅ Working';
+                    statusSummary.creatorsAPI = {
+                        totalCreators: creatorsData.count || creatorsData.data?.length || 0,
+                        searchMethod: creatorsData.searchMethod || 'not specified',
+                        hasData: !!(creatorsData.data && creatorsData.data.length > 0)
+                    };
+                } else {
+                    statusSummary.checks.creatorsAPI = '❌ Not Working';
+                }
+                
+                // Check MongoDB collections via database query endpoint (if available)
+                try {
+                    const dbResponse = await fetch(`${API_BASE}/test/search-status`);
+                    if (dbResponse.ok) {
+                        const dbData = await dbResponse.json();
+                        statusSummary.database = dbData.data;
+                    }
+                } catch (dbError) {
+                    statusSummary.database = 'Could not check database directly';
+                }
+                
+                showResult('statusDisplay', statusSummary);
+                
+            } catch (error) {
+                statusSummary.error = error.message;
+                showResult('statusDisplay', statusSummary, 'error');
+            }
+        }
+        
+        async function testCreatorSync() {
+            showLoading('detailedResults');
+            
+            try {
+                const response = await fetch(`${API_BASE}/test/sync-creators`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult('detailedResults', {
+                        message: 'Sync test completed',
+                        result: data
+                    });
+                } else {
+                    const errorText = await response.text();
+                    showResult('detailedResults', {
+                        error: 'Sync test failed',
+                        status: response.status,
+                        details: errorText
+                    }, 'error');
+                }
+                
+            } catch (error) {
+                showResult('detailedResults', {
+                    error: 'Could not reach sync endpoint',
+                    details: error.message,
+                    suggestion: 'Backend may not have the new sync code deployed'
+                }, 'error');
+            }
+        }
+        
+        async function testSearchAPI() {
+            showLoading('detailedResults');
+            
+            try {
+                const response = await fetch(`${API_BASE}/creators?searchQuery=creator&limit=3`);
+                const data = await response.json();
+                
+                const result = {
+                    searchMethod: data.searchMethod || 'not specified',
+                    totalResults: data.count || data.data?.length || 0,
+                    usingOptimizedSearch: data.searchMethod === 'optimized_search_collection',
+                    sampleResults: data.data ? data.data.slice(0, 2).map(creator => ({
+                        username: creator.username || creator.personalInfo?.username,
+                        name: creator.fullName || creator.name,
+                        categories: creator.professionalInfo?.categories || []
+                    })) : []
+                };
+                
+                showResult('detailedResults', result);
+                
+            } catch (error) {
+                showResult('detailedResults', { error: error.message }, 'error');
+            }
+        }
+        
+        async function checkSpecificCreator() {
+            const creatorId = prompt('Enter Creator Profile ID (from MongoDB):');
+            if (!creatorId) return;
+            
+            showLoading('detailedResults');
+            
+            try {
+                const response = await fetch(`${API_BASE}/sync/creator/${creatorId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult('detailedResults', data);
+                } else {
+                    const errorText = await response.text();
+                    showResult('detailedResults', {
+                        error: 'Could not check specific creator',
+                        creatorId,
+                        details: errorText
+                    }, 'error');
+                }
+                
+            } catch (error) {
+                showResult('detailedResults', {
+                    error: 'Endpoint not available',
+                    suggestion: 'New sync endpoints may not be deployed yet'
+                }, 'error');
+            }
+        }
+        
+        async function manualSyncAll() {
+            showLoading('syncResults');
+            
+            try {
+                const response = await fetch(`${API_BASE}/test/sync-creators`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult('syncResults', {
+                        message: '✅ Manual sync completed',
+                        result: data
+                    });
+                } else {
+                    throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+                }
+                
+            } catch (error) {
+                showResult('syncResults', {
+                    error: '❌ Manual sync failed',
+                    details: error.message,
+                    possibleCauses: [
+                        'New backend code not deployed yet',
+                        'Database connection issues',
+                        'Authentication required but not provided'
+                    ]
+                }, 'error');
+            }
+        }
+        
+        async function checkBackendVersion() {
+            showLoading('syncResults');
+            
+            // Try multiple endpoints to determine backend status
+            const checks = {
+                testEndpoint: false,
+                syncEndpoint: false,
+                creatorsEndpoint: false,
+                timestamp: new Date().toISOString()
+            };
+            
+            try {
+                // Check test endpoint
+                const testResponse = await fetch(`${API_BASE}/test/search-status`);
+                checks.testEndpoint = testResponse.ok;
+                
+                // Check sync endpoint
+                const syncResponse = await fetch(`${API_BASE}/sync/status`);
+                checks.syncEndpoint = syncResponse.ok;
+                
+                // Check creators endpoint
+                const creatorsResponse = await fetch(`${API_BASE}/creators?limit=1`);
+                checks.creatorsEndpoint = creatorsResponse.ok;
+                
+                if (creatorsResponse.ok) {
+                    const creatorsData = await creatorsResponse.json();
+                    checks.searchMethod = creatorsData.searchMethod;
+                }
+                
+                showResult('syncResults', {
+                    backendStatus: checks,
+                    verdict: checks.testEndpoint && checks.syncEndpoint ? 
+                        '✅ New sync code appears to be deployed' :
+                        '❌ New sync code not deployed - missing endpoints',
+                    recommendation: checks.testEndpoint ? 
+                        'Try using the sync functions' :
+                        'Deploy the updated backend code with sync functionality'
+                });
+                
+            } catch (error) {
+                checks.error = error.message;
+                showResult('syncResults', checks, 'error');
+            }
+        }
+        
+        // Auto-run status check on page load
+        window.onload = function() {
+            checkCurrentStatus();
+        };
+    </script>
+</body>
+</html>
