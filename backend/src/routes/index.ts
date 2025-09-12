@@ -22,9 +22,10 @@ import forgotPasswordRoutes from './forgotPasswordRoutes';
 import blogRoutes from './blogRoutes';
 import blogImageRoutes from './blogImageRoutes';
 import customQuoteRequestRoutes from './customQuoteRequestRoutes';
-import contactFormRoutes from './contactFormRoutes';
+// import contactFormRoutes from './contactFormRoutes';
 import ContactInfoSimple from '../models/ContactInfoSimple';
-import ContactForm from '../models/ContactForm';
+// @ts-ignore - importing JS file
+const ContactForm = require('../models/ContactForm');
 // Import other routes as needed
 
 const router = Router();
@@ -51,7 +52,7 @@ router.use('/forgot-password', forgotPasswordRoutes);
 router.use('/blog', blogRoutes);
 router.use('/blog-images', blogImageRoutes);
 router.use('/custom-quotes', customQuoteRequestRoutes);
-router.use('/contact-form', contactFormRoutes);
+// router.use('/contact-form', contactFormRoutes);
 // Use other routes as needed
 
 // Add matching endpoint (remove '/api' prefix)
@@ -108,6 +109,59 @@ router.get('/contact-form/test', (req, res) => {
   res.json({ message: 'Contact Form routes are working!' });
 });
 
-// Contact form route is now handled by contactFormRoutes.ts
+router.post('/contact-form', async (req, res) => {
+  try {
+    console.log('Contact form received:', req.body);
+    
+    const { name, email, phone, category, subject, message } = req.body;
+    
+    // Basic validation
+    if (!name || !email || !subject || !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: name, email, subject, message'
+      });
+    }
+    
+    // Create new contact form entry and save to database
+    const contactForm = new ContactForm({
+      name: name?.trim(),
+      email: email?.trim().toLowerCase(),
+      phone: phone?.trim(),
+      category: category || 'general',
+      subject: subject?.trim(),
+      message: message?.trim(),
+      status: 'new',
+      priority: category === 'security' ? 'high' : 'medium'
+    });
+
+    const savedContactForm = await contactForm.save();
+
+    console.log('Contact form saved successfully to database:', savedContactForm._id);
+    
+    res.status(201).json({
+      success: true,
+      message: 'Contact form submitted successfully',
+      data: {
+        id: savedContactForm._id,
+        name: savedContactForm.name,
+        email: savedContactForm.email,
+        category: savedContactForm.category,
+        subject: savedContactForm.subject,
+        status: savedContactForm.status,
+        priority: savedContactForm.priority,
+        createdAt: savedContactForm.createdAt
+      }
+    });
+    
+  } catch (error: any) {
+    console.error('Error processing contact form:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to process contact form',
+      error: error.message
+    });
+  }
+});
 
 export default router;
