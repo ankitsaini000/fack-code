@@ -12,6 +12,9 @@ import eventTypeRoutes from './eventTypeRoutes';
 import eventPricingRangeRoutes from './eventPricingRangeRoutes';
 import statsRoutes from './statsRoutes';
 import adminVerificationRoutes from './adminVerificationRoutes';
+import adminResourcesRoutes from './adminResourcesRoutes';
+import adminCaseStudiesRoutes from './adminCaseStudiesRoutes';
+import adminSuccessStoriesRoutes from './adminSuccessStoriesRoutes';
 import offerRoutes from './offers';
 import socialMediaPreferenceRoutes from './socialMediaPreferenceRoutes';
 import savedPromotionRoutes from './savedPromotionRoutes';
@@ -19,6 +22,9 @@ import forgotPasswordRoutes from './forgotPasswordRoutes';
 import blogRoutes from './blogRoutes';
 import blogImageRoutes from './blogImageRoutes';
 import customQuoteRequestRoutes from './customQuoteRequestRoutes';
+import contactFormRoutes from './contactFormRoutes';
+import ContactInfoSimple from '../models/ContactInfoSimple';
+import ContactForm from '../models/ContactForm';
 // Import other routes as needed
 
 const router = Router();
@@ -35,6 +41,9 @@ router.use('/event-types', eventTypeRoutes);
 router.use('/event-pricing-ranges', eventPricingRangeRoutes);
 router.use('/stats', statsRoutes);
 router.use('/admin', adminVerificationRoutes);
+router.use('/admin/resources', adminResourcesRoutes);
+router.use('/admin/case-studies', adminCaseStudiesRoutes);
+router.use('/admin/success-stories', adminSuccessStoriesRoutes);
 router.use('/offers', offerRoutes);
 router.use('/social-media-preferences', socialMediaPreferenceRoutes);
 router.use('/saved-promotions', savedPromotionRoutes);
@@ -42,9 +51,63 @@ router.use('/forgot-password', forgotPasswordRoutes);
 router.use('/blog', blogRoutes);
 router.use('/blog-images', blogImageRoutes);
 router.use('/custom-quotes', customQuoteRequestRoutes);
+router.use('/contact-form', contactFormRoutes);
 // Use other routes as needed
 
 // Add matching endpoint (remove '/api' prefix)
 router.get('/match/brand/:brandId', getBestCreatorMatchesForBrand);
+
+// ContactInfo routes (direct addition for immediate testing)
+router.get('/contact-info/test', (req, res) => {
+  res.json({ message: 'ContactInfo routes are working!' });
+});
+
+router.post('/contact-info', async (req, res) => {
+  try {
+    console.log('Contact info received:', req.body);
+    
+    const { name, mobileNumber, email, type, message } = req.body;
+    
+    // Create new contact info entry
+    const contactInfo = new ContactInfoSimple({
+      name: name?.trim(),
+      mobileNumber: mobileNumber?.trim(),
+      email: email?.trim(),
+      type: type || 'schedule_call',
+      message: message?.trim(),
+      status: 'pending'
+    });
+    
+    const savedContactInfo = await contactInfo.save();
+    
+    res.status(201).json({
+      success: true,
+      message: 'Contact information submitted successfully',
+      data: {
+        id: savedContactInfo._id,
+        name: savedContactInfo.name,
+        mobileNumber: savedContactInfo.mobileNumber,
+        type: savedContactInfo.type,
+        status: savedContactInfo.status,
+        createdAt: savedContactInfo.createdAt
+      }
+    });
+    
+  } catch (error: any) {
+    console.error('Error saving contact info:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to save contact information',
+      error: error.message
+    });
+  }
+});
+
+// Contact Form routes (direct addition for immediate testing)
+router.get('/contact-form/test', (req, res) => {
+  res.json({ message: 'Contact Form routes are working!' });
+});
+
+// Contact form route is now handled by contactFormRoutes.ts
 
 export default router;
