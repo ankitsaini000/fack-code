@@ -39,8 +39,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 // @ts-ignore
 const adminResourcesController = __importStar(require("../controllers/adminResourcesController"));
-const { getAllResources, getResourceById, createResource, updateResourceStatus, updateResource, deleteResource, getResourceStats, upload } = adminResourcesController;
 const auth_1 = require("../middleware/auth");
+const { getAllResources, getResourceById, createResource, updateResourceStatus, updateResource, deleteResource, getResourceStats, upload } = adminResourcesController;
 const router = express_1.default.Router();
 // Get all resources
 router.get('/', auth_1.protect, getAllResources);

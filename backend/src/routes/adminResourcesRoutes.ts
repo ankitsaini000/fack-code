@@ -1,6 +1,7 @@
 import express from 'express';
 // @ts-ignore
 import * as adminResourcesController from '../controllers/adminResourcesController';
+import { protect } from '../middleware/auth';
 
 const {
   getAllResources, 
@@ -12,7 +13,6 @@ const {
   getResourceStats,
   upload 
 } = adminResourcesController as any;
-import { protect } from '../middleware/auth';
 
 const router = express.Router();
 
