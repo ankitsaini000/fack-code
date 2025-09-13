@@ -10,6 +10,37 @@ import { Dialog } from "@headlessui/react";
 import { checkUserRoleAndId } from "@/api/api";
 import API from "@/services/api";
 
+// FAQ Item Component
+const FAQItem = ({ question, answer }: { question: string; answer: string }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="w-full text-left p-4 hover:bg-gray-50 transition-colors flex items-center justify-between"
+      >
+        <span className="font-medium text-gray-900">{question}</span>
+        <svg
+          className={`w-5 h-5 text-gray-500 transition-transform ${
+            isExpanded ? "rotate-180" : ""
+          }`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {isExpanded && (
+        <div className="px-4 pb-4">
+          <p className="text-gray-600 text-sm leading-relaxed">{answer}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface NotificationSettings {
   emailNotifications: boolean;
   messageNotifications: boolean;
@@ -863,43 +894,120 @@ export const SettingsPage = () => {
 
       case "help":
         return (
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-6">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-2xl font-bold text-gray-900 mb-8">
               Help & Support
             </h2>
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-medium text-gray-900 mb-4">
+            
+            {/* Frequently Asked Questions Section */}
+            <div className="mb-8">
+              <h3 className="text-lg font-semibold text-gray-900 mb-6">
                   Frequently Asked Questions
                 </h3>
-                <div className="space-y-3">
-                  {[
-                    "How do I change my password?",
-                    "How do I delete my account?",
-                    "How do I contact support?",
-                  ].map((question, index) => (
-                    <button
-                      key={index}
-                      className="w-full text-left p-4 bg-gray-50 rounded-lg hover:bg-gray-100"
-                    >
-                      {question}
-                    </button>
+              <div className="space-y-4">
+                {[
+                  {
+                    question: "How do I change my password?",
+                    answer: "To change your password, go to Settings > Security > Change Password. Enter your current password, then your new password twice to confirm. Make sure your new password is at least 8 characters long and includes uppercase, lowercase, numbers, and special characters."
+                  },
+                  {
+                    question: "How do I delete my account?",
+                    answer: "To delete your account, go to Settings > Account > Account Deactivation. Select a reason for leaving and click 'Deactivate Account'. Note that this action is permanent and will cancel all active orders. Your profile and gigs will no longer be visible on the platform."
+                  },
+                  {
+                    question: "How do I contact support?",
+                    answer: "You can contact our support team 24/7 through multiple channels: Email us at support@xond.com, use the Contact Support button below, or reach out via our live chat feature. We typically respond within 2-4 hours during business hours."
+                  },
+                  {
+                    question: "How do I verify my payment method?",
+                    answer: "For brands: Go to Settings > Billing > Payment Method Verification. You can add and verify UPI or credit/debit cards. For creators: Go to Settings > Billing > Bank Accounts to add your bank account details for receiving payments."
+                  },
+                  {
+                    question: "How do I update my profile information?",
+                    answer: "To update your public profile (bio, skills, portfolio), go to 'My Profile' from the main navigation. For account details like name and email, use Settings > Account. Note that username changes require email verification."
+                  },
+                  {
+                    question: "What should I do if I forgot my password?",
+                    answer: "Click 'Forgot Password' on the login page. Enter your email address and we'll send you a reset link. Check your spam folder if you don't receive the email within a few minutes."
+                  },
+                  {
+                    question: "How do I manage my notifications?",
+                    answer: "Go to Settings > Notifications to customize your notification preferences. You can toggle email notifications, message notifications, profile views, and new followers alerts."
+                  },
+                  {
+                    question: "How do I view my payment history?",
+                    answer: "Go to Settings > Billing > Billing History to view all your past payments, including dates, amounts, status, and transaction IDs. Click on any payment for detailed information."
+                  }
+                ].map((faq, index) => (
+                  <FAQItem key={index} question={faq.question} answer={faq.answer} />
                   ))}
                 </div>
               </div>
 
-              <div>
-                <h3 className="font-medium text-gray-900 mb-4">
+            {/* Contact Support Section */}
+            <div className="bg-gray-50 rounded-xl p-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Contact Support
                 </h3>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <p className="text-gray-600 mb-4">
-                    Need help? Our support team is available 24/7.
-                  </p>
-                  <button className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
-                    Contact Support
+              <p className="text-gray-600 mb-6">
+                Need help? Our support team is available 24/7 to assist you with any questions or issues.
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="bg-white p-4 rounded-lg border">
+                  <div className="flex items-center mb-2">
+                    <svg className="w-5 h-5 text-purple-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                    <h4 className="font-medium text-gray-900">Email Support</h4>
+                  </div>
+                  <p className="text-sm text-gray-600 mb-2">Get help via email</p>
+                  <a href="mailto:support@xond.com" className="text-purple-600 hover:underline text-sm">
+                    support@xond.com
+                  </a>
+                </div>
+                
+                <div className="bg-white p-4 rounded-lg border">
+                  <div className="flex items-center mb-2">
+                    <svg className="w-5 h-5 text-purple-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                    </svg>
+                    <h4 className="font-medium text-gray-900">Live Chat</h4>
+                  </div>
+                  <p className="text-sm text-gray-600 mb-2">Chat with our team</p>
+                  <button 
+                    onClick={() => alert('Live chat feature coming soon!')}
+                    className="text-purple-600 hover:underline text-sm"
+                  >
+                    Start Chat
                   </button>
                 </div>
+                
+                <div className="bg-white p-4 rounded-lg border">
+                  <div className="flex items-center mb-2">
+                    <svg className="w-5 h-5 text-purple-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <h4 className="font-medium text-gray-900">Response Time</h4>
+                  </div>
+                  <p className="text-sm text-gray-600 mb-2">We respond quickly</p>
+                  <p className="text-sm text-gray-600">Within 2-4 hours</p>
+                </div>
+              </div>
+              
+              <div className="flex flex-col sm:flex-row gap-4">
+                <button 
+                  onClick={() => alert('Contact support form coming soon!')}
+                  className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
+                >
+                  Contact Support
+                </button>
+                <button 
+                  onClick={() => window.open('mailto:support@xond.com?subject=Support Request', '_blank')}
+                  className="px-6 py-3 bg-white text-purple-600 border border-purple-600 rounded-lg hover:bg-purple-50 transition-colors font-medium"
+                >
+                  Send Email
+                </button>
               </div>
             </div>
           </div>

@@ -28,10 +28,13 @@ const BottomBar = () => {
   const [isCustomQuoteModalOpen, setIsCustomQuoteModalOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   
-  // Check for custom quote modal state via CSS class on body
+  // Check for modal states via CSS class on body
   useEffect(() => {
     const checkModalState = () => {
-      const hasModalClass = document.body.classList.contains('custom-quote-modal-open');
+      const hasModalClass = document.body.classList.contains('custom-quote-modal-open') || 
+                           document.body.classList.contains('quote-request-modal-open') ||
+                           document.body.classList.contains('coming-soon-modal-open') ||
+                           document.body.classList.contains('schedule-call-modal-open');
       setIsCustomQuoteModalOpen(hasModalClass);
     };
     

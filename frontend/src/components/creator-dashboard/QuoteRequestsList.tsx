@@ -75,6 +75,27 @@ export default function QuoteRequestsList({
   const [contactSuccess, setContactSuccess] = useState(false);
   const [sendingMessage, setSendingMessage] = useState(false);
 
+  // Handle modal open/close effects
+  useEffect(() => {
+    if (selectedRequest) {
+      // Add class to body to hide bottom bar and footer
+      document.body.classList.add('quote-request-modal-open');
+      // Prevent body scroll
+      document.body.style.overflow = 'hidden';
+    } else {
+      // Remove class from body
+      document.body.classList.remove('quote-request-modal-open');
+      // Restore body scroll
+      document.body.style.overflow = 'unset';
+    }
+
+    // Cleanup on unmount
+    return () => {
+      document.body.classList.remove('quote-request-modal-open');
+      document.body.style.overflow = 'unset';
+    };
+  }, [selectedRequest]);
+
   // Fetch quote requests
   const fetchQuoteRequests = async () => {
     try {
@@ -405,59 +426,65 @@ export default function QuoteRequestsList({
       </div>
       {/* Modal for details */}
       {selectedRequest && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-2 sm:p-4 z-50">
+          <div className="bg-white rounded-xl sm:rounded-2xl max-w-sm sm:max-w-2xl w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="p-0 sm:p-0">
               {/* Header: Brand Info & Status */}
-              <div className="flex items-center gap-4 p-6 border-b border-gray-100 bg-white rounded-t-2xl">
+              <div className="flex items-center gap-3 sm:gap-4 p-3 sm:p-6 border-b border-gray-100 bg-white rounded-t-xl sm:rounded-t-2xl">
                 <img
                   src={selectedRequest.requesterId?.avatar || '/images/default-avatar.png'}
                   alt={selectedRequest.requesterId?.fullName || 'Brand User'}
-                  className="w-16 h-16 rounded-full object-cover border-2 border-white shadow"
+                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-white shadow"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h2 className="text-2xl font-bold text-gray-900 truncate">{selectedRequest.requesterId?.fullName || 'Brand info not available'}</h2>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-1">
+                    <h2 className="text-lg sm:text-2xl font-bold text-gray-900 truncate">{selectedRequest.requesterId?.fullName || 'Brand info not available'}</h2>
                     {/* Status badge */}
-                    <span className={`ml-2 px-3 py-1 rounded-full text-xs font-semibold ${selectedRequest.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : selectedRequest.status === 'accepted' ? 'bg-green-100 text-green-800' : selectedRequest.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}`}>{selectedRequest.status ? selectedRequest.status.charAt(0).toUpperCase() + selectedRequest.status.slice(1) : 'Status'}</span>
+                    <span className={`px-2 sm:px-3 py-1 rounded-full text-xs font-semibold ${selectedRequest.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : selectedRequest.status === 'accepted' ? 'bg-green-100 text-green-800' : selectedRequest.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}`}>{selectedRequest.status ? selectedRequest.status.charAt(0).toUpperCase() + selectedRequest.status.slice(1) : 'Status'}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-gray-500 text-xs font-medium">
-                    <Calendar className="w-4 h-4 mr-1" />
-                    <span>
-                      {selectedRequest.timeline && selectedRequest.timeline.startDate && selectedRequest.timeline.endDate
-                        ? `${format(new Date(selectedRequest.timeline.startDate), 'MMM d, yyyy')} - ${format(new Date(selectedRequest.timeline.endDate), 'MMM d, yyyy')}`
-                        : 'Date not provided'}
-                    </span>
-                    <DollarSign className="w-4 h-4 ml-4 mr-1" />
-                    <span>
-                      {typeof selectedRequest.budget?.min === 'number' && typeof selectedRequest.budget?.max === 'number'
-                        ? `${selectedRequest.budget.min} - ${selectedRequest.budget.max} ${selectedRequest.budget.currency || ''}`
-                        : 'Budget not provided'}
-                    </span>
-                    <MessageSquare className="w-4 h-4 ml-4 mr-1" />
-                    <span>{selectedRequest.promotionType || 'Promotion'}</span>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 text-gray-500 text-xs font-medium">
+                    <div className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
+                      <span>
+                        {selectedRequest.timeline && selectedRequest.timeline.startDate && selectedRequest.timeline.endDate
+                          ? `${format(new Date(selectedRequest.timeline.startDate), 'MMM d')} - ${format(new Date(selectedRequest.timeline.endDate), 'MMM d, yyyy')}`
+                          : 'Date not provided'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <DollarSign className="w-3 h-3 sm:w-4 sm:h-4" />
+                      <span>
+                        {typeof selectedRequest.budget?.min === 'number' && typeof selectedRequest.budget?.max === 'number'
+                          ? `${selectedRequest.budget.min} - ${selectedRequest.budget.max} ${selectedRequest.budget.currency || ''}`
+                          : 'Budget not provided'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" />
+                      <span className="truncate">{selectedRequest.promotionType || 'Promotion'}</span>
+                    </div>
                   </div>
                 </div>
                 <button
                   onClick={() => setSelectedRequest(null)}
                   className="ml-auto text-gray-400 hover:text-gray-600"
                 >
-                  <X className="w-7 h-7" />
+                  <X className="w-5 h-5 sm:w-7 sm:h-7" />
                 </button>
               </div>
 
               {/* Accept/Deny Buttons for Pending Requests */}
               {selectedRequest.status === 'pending' && (
-                <div className="flex justify-end gap-3 mx-6 mb-4">
+                <div className="flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 mx-3 sm:mx-6 mb-3 sm:mb-4">
                   <button
-                    className={`px-5 py-2 rounded-lg font-semibold shadow transition text-base bg-green-600 text-white hover:bg-green-700 disabled:opacity-50`}
+                    className={`px-4 sm:px-5 py-2 rounded-lg font-semibold shadow transition text-sm sm:text-base bg-green-600 text-white hover:bg-green-700 disabled:opacity-50`}
                     disabled={respondingTo === selectedRequest._id}
                     onClick={() => handleRespond(selectedRequest._id, 'accept')}
                   >
                     {respondingTo === selectedRequest._id ? 'Accepting...' : 'Accept'}
                   </button>
                   <button
-                    className={`px-5 py-2 rounded-lg font-semibold shadow transition text-base bg-red-600 text-white hover:bg-red-700 disabled:opacity-50`}
+                    className={`px-4 sm:px-5 py-2 rounded-lg font-semibold shadow transition text-sm sm:text-base bg-red-600 text-white hover:bg-red-700 disabled:opacity-50`}
                     disabled={respondingTo === selectedRequest._id}
                     onClick={() => handleRespond(selectedRequest._id, 'reject')}
                   >
@@ -467,9 +494,9 @@ export default function QuoteRequestsList({
               )}
 
               {/* Contact Brand Button */}
-              <div className="px-6 pt-4 pb-2">
+              <div className="px-3 sm:px-6 pt-3 sm:pt-4 pb-2">
                 <button
-                  className="px-5 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition text-base font-semibold"
+                  className="w-full sm:w-auto px-4 sm:px-5 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition text-sm sm:text-base font-semibold"
                   onClick={() => { setShowContactModal(true); setContactMessage(''); setContactSuccess(false); }}
                 >
                   Contact Brand
@@ -477,24 +504,24 @@ export default function QuoteRequestsList({
               </div>
 
               {/* Campaign Details Card */}
-              <div className="mx-6 mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <h4 className="font-semibold text-gray-900 mb-3">Campaign Details</h4>
-                <div className="space-y-2">
-                  <p className="text-sm"><span className="font-medium">Objective:</span> {selectedRequest.campaignObjective || 'Not provided'}</p>
+              <div className="mx-3 sm:mx-6 mb-3 sm:mb-4 p-3 sm:p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <h4 className="font-semibold text-gray-900 mb-2 sm:mb-3 text-sm sm:text-base">Campaign Details</h4>
+                <div className="space-y-1.5 sm:space-y-2">
+                  <p className="text-xs sm:text-sm"><span className="font-medium">Objective:</span> {selectedRequest.campaignObjective || 'Not provided'}</p>
                   {(selectedRequest.platformPreference && selectedRequest.platformPreference.length > 0) ? (
-                    <p className="text-sm"><span className="font-medium">Platforms:</span> {selectedRequest.platformPreference.join(', ')}</p>
+                    <p className="text-xs sm:text-sm"><span className="font-medium">Platforms:</span> {selectedRequest.platformPreference.join(', ')}</p>
                   ) : (
-                    <p className="text-sm"><span className="font-medium">Platforms:</span> Not provided</p>
+                    <p className="text-xs sm:text-sm"><span className="font-medium">Platforms:</span> Not provided</p>
                   )}
                   {(selectedRequest.contentFormat && selectedRequest.contentFormat.length > 0) ? (
-                    <p className="text-sm"><span className="font-medium">Content Format:</span> {selectedRequest.contentFormat.join(', ')}</p>
+                    <p className="text-xs sm:text-sm"><span className="font-medium">Content Format:</span> {selectedRequest.contentFormat.join(', ')}</p>
                   ) : (
-                    <p className="text-sm"><span className="font-medium">Content Format:</span> Not provided</p>
+                    <p className="text-xs sm:text-sm"><span className="font-medium">Content Format:</span> Not provided</p>
                   )}
-                  <p className="text-sm"><span className="font-medium">Guidelines:</span> {selectedRequest.contentGuidelines || 'Not provided'}</p>
-                  <p className="text-sm"><span className="font-medium">Demographics:</span> {selectedRequest.audienceTargeting?.demographics || 'Not provided'}</p>
-                  <p className="text-sm"><span className="font-medium">Interests:</span> {selectedRequest.audienceTargeting?.interests || 'Not provided'}</p>
-                  <p className="text-sm"><span className="font-medium">Geography:</span> {selectedRequest.audienceTargeting?.geography || 'Not provided'}</p>
+                  <p className="text-xs sm:text-sm"><span className="font-medium">Guidelines:</span> {selectedRequest.contentGuidelines || 'Not provided'}</p>
+                  <p className="text-xs sm:text-sm"><span className="font-medium">Demographics:</span> {selectedRequest.audienceTargeting?.demographics || 'Not provided'}</p>
+                  <p className="text-xs sm:text-sm"><span className="font-medium">Interests:</span> {selectedRequest.audienceTargeting?.interests || 'Not provided'}</p>
+                  <p className="text-xs sm:text-sm"><span className="font-medium">Geography:</span> {selectedRequest.audienceTargeting?.geography || 'Not provided'}</p>
                 </div>
               </div>
 
@@ -579,30 +606,30 @@ export default function QuoteRequestsList({
                 </div>
               )}
             </div>
-            {/* Contact Brand Pop-up Modal (unchanged) */}
+            {/* Contact Brand Pop-up Modal */}
             {showContactModal && (
-              <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-                <div className="bg-white rounded-xl shadow-lg p-8 w-full max-w-md relative">
+              <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4">
+                <div className="bg-white rounded-xl shadow-lg p-4 sm:p-8 w-full max-w-sm sm:max-w-md relative">
                   <button
                     className="absolute top-3 right-3 text-gray-400 hover:text-gray-600"
                     onClick={() => setShowContactModal(false)}
                   >
-                    <X className="w-6 h-6" />
+                    <X className="w-5 h-5 sm:w-6 sm:h-6" />
                   </button>
-                  <h3 className="text-xl font-bold mb-4 text-gray-900">Contact Brand</h3>
+                  <h3 className="text-lg sm:text-xl font-bold mb-3 sm:mb-4 text-gray-900">Contact Brand</h3>
                   {contactSuccess ? (
                     <div className="text-green-600 font-medium text-center py-8">Message sent successfully!</div>
                   ) : (
                     <>
                       <textarea
-                        className="w-full border border-gray-300 rounded-lg p-3 mb-4 min-h-[100px] focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full border border-gray-300 rounded-lg p-3 mb-3 sm:mb-4 min-h-[80px] sm:min-h-[100px] focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base"
                         placeholder="Type your message to the brand..."
                         value={contactMessage}
                         onChange={e => setContactMessage(e.target.value)}
                         disabled={contactSuccess || sendingMessage}
                       />
                       <button
-                        className="w-full bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 transition"
+                        className="w-full bg-blue-600 text-white py-2 sm:py-3 rounded-lg font-semibold hover:bg-blue-700 transition text-sm sm:text-base"
                         disabled={!contactMessage.trim() || sendingMessage}
                         onClick={async () => {
                           if (!contactMessage.trim()) return;

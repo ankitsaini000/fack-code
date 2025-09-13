@@ -281,7 +281,7 @@ export const Header: React.FC = () => {
               </div>
             )}
           </div>
-          <Link href="#" className="text-gray-700 hover:text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition-all duration-300 text-sm sm:text-base">
+          <Link href="contact-us" className="text-gray-700 hover:text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition-all duration-300 text-sm sm:text-base">
             Contact us
           </Link>
           {!user && (

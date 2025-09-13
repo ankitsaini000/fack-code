@@ -1,0 +1,26 @@
+warning: in the working copy of 'backend/src/app.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/backend/src/app.ts b/backend/src/app.ts[m
+[1mindex 9c97e9c..7125766 100644[m
+[1m--- a/backend/src/app.ts[m
+[1m+++ b/backend/src/app.ts[m
+[36m@@ -12,6 +12,8 @@[m [mimport savedPromotionRoutes from './routes/savedPromotionRoutes';[m
+ import phoneAuthRoutes from './routes/phoneAuthRoutes';[m
+ import paymentVerificationRoutes from './routes/paymentVerificationRoutes';[m
+ import testRoutes from './routes/testRoutes';[m
+[32m+[m[32mimport contactInfoRoutes from './routes/contactInfoRoutesMinimal';[m
+[32m+[m[32mimport contactFormRoutes from './routes/contactFormRoutes';[m
+ [m
+ const app = express();[m
+ [m
+[36m@@ -38,5 +40,10 @@[m [mapp.use('/api/saved-promotions', savedPromotionRoutes);[m
+ app.use('/api/auth/phone', phoneAuthRoutes);[m
+ app.use('/api/payment-verifications', paymentVerificationRoutes);[m
+ app.use('/api/test', testRoutes);[m
+[32m+[m[32mapp.use('/api/contact-info', contactInfoRoutes);[m
+[32m+[m[32mconsole.log('ContactInfo routes registered at /api/contact-info');[m
+[32m+[m
+[32m+[m[32mapp.use('/api/contact-form', contactFormRoutes);[m
+[32m+[m[32mconsole.log('ContactForm routes registered at /api/contact-form');[m
+ [m
+ export default app;[m
+\ No newline at end of file[m

@@ -1084,6 +1084,86 @@ export function Dashboard() {
 
   };
 
+  // Manual refresh function for Best Match For You section
+
+  const refreshBestCreators = async () => {
+
+    if (!isAuthenticated || user?.role !== 'brand') return;
+
+    setBestCreatorsLoading(true);
+
+    try {
+
+      const creators = await getBestCreatorsForBrand();
+
+      if (creators && creators.length > 0) {
+
+        // Filter only published profiles
+
+        const publishedCreators = creators.filter((creator: any) => 
+
+          creator.status === 'published' && 
+
+          creator.publishInfo?.isPublished === true &&
+
+          creator.isActive !== false
+
+        );
+
+        setBestCreators(publishedCreators);
+
+        toast.success('Best matches updated based on your preferences!', {
+
+          duration: 2000,
+
+          position: 'top-right',
+
+        });
+
+      } else {
+
+        // Fallback: Use general published creators as recommendations
+
+        const generalCreators = await getPublishedCreators();
+
+        const publishedCreators = generalCreators.filter((creator: any) => {
+
+          const isActive = creator?.isActive !== false;
+
+          const statusOk = creator?.status ? creator.status === 'published' : true;
+
+          const publishInfoOk =
+
+            creator?.publishInfo && typeof creator.publishInfo.isPublished !== 'undefined'
+
+              ? creator.publishInfo.isPublished === true
+
+              : true;
+
+          return isActive && statusOk && publishInfoOk;
+
+        });
+
+        const shuffled = publishedCreators.sort(() => 0.5 - Math.random());
+
+        setBestCreators(shuffled.slice(0, 6));
+
+      }
+
+    } catch (error) {
+
+      console.error('Error refreshing best creators:', error);
+
+      toast.error('Failed to refresh recommendations');
+
+    } finally {
+
+      setBestCreatorsLoading(false);
+
+    }
+
+  };
+
 
 
   // Function to fetch similar creators based on search query
@@ -1208,13 +1288,13 @@ export function Dashboard() {
 
         
 
-        toast.success(`Found ${filteredSimilar.length} similar creators!`, {
+        // toast.success(`Found ${filteredSimilar.length} similar creators!`, {
 
-          duration: 3000,
+        //   duration: 3000,
 
-          position: 'top-right',
+        //   position: 'top-right',
 
-        });
+        // });
 
       }
 
@@ -2116,7 +2196,6 @@ export function Dashboard() {
 
         category: Array.isArray(data.category) ? data.category.join(',') : data.category,
 
-        marketingCampaignType: data.marketingCampaignType,
 
         physicalAppearanceRequirement: data.physicalAppearance,
 
@@ -3618,7 +3697,6 @@ export function Dashboard() {
 
               budget: preferences.budget,
 
-              marketingCampaignType: preferences.marketingCampaignType
 
             });
 
@@ -4096,6 +4174,9 @@ export function Dashboard() {
 
 
 
+
+
+
                   {/* Real-time Search Suggestions */}
 
                   {showSuggestions && searchQuery.trim().length >= 2 && (
@@ -4373,98 +4454,6 @@ export function Dashboard() {
                           </div>
 
                         </div>
-
-                      )}
-
-                    </div>
-
-                  )}
-
-
-
-                  {/* Search Results Dropdown - Show when there are results or when explicitly shown */}
-
-                  {(() => {
-
-                    const shouldShow = (showSearchResults || searchResults.length > 0 || liveSearchResults.length > 0) && searchQuery;
-
-                    console.log('🔍 Search dropdown condition:', { shouldShow, showSearchResults, searchQuery, searchResultsLength: searchResults.length, liveSearchResultsLength: liveSearchResults.length });
-
-                    return shouldShow;
-
-                  })() && (
-
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-lg overflow-hidden max-h-[400px] overflow-y-auto z-50">
-
-                      {searchQuery.length >= 2 && !searchLoading && !searchError && searchResults.length === 0 && (
-
-                        <div className="p-4 text-center text-gray-400 border-b">Try searching for creators by name, username, or category.</div>
-
-                      )}
-
-                      {searchLoading ? (
-
-                        <div className="p-4 text-center text-gray-500">Loading...</div>
-
-                      ) : searchError ? (
-
-                        <div className="p-4 text-center text-red-500">{searchError}</div>
-
-                      ) : (searchResults.length > 0 || liveSearchResults.length > 0) ? (
-
-                        [...searchResults, ...liveSearchResults].map((creator) => (
-
-                          <div
-
-                            key={creator.username || creator._id || Math.random()}
-
-                            className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center gap-3 p-3"
-
-                            onClick={() => window.open(`/creator/${(creator.username || creator.personalInfo?.username || "").replace(/^@/, "")}`, '_blank', 'noopener,noreferrer')}
-
-                          >
-
-                            <img
-
-                              src={creator.avatar || creator.personalInfo?.profileImage || "/avatars/placeholder-1.svg"}
-
-                              alt={creator.name || creator.personalInfo?.username || "Creator"}
-
-                              className="w-12 h-12 rounded-full object-cover"
-
-                            />
-
-                            <div className="flex-1 min-w-0">
-
-                              <h3 className="text-sm font-semibold text-gray-900 truncate">
-
-                                {creator.name || creator.personalInfo?.username || "Creator"}
-
-                              </h3>
-
-                              <p className="text-xs text-gray-500 truncate">
-
-                                @{creator.username || creator.personalInfo?.username || "username"}
-
-                              </p>
-
-                              <p className="text-[10px] text-gray-500 truncate flex items-center gap-1">
-
-                                <span>{categoryIcons[normalizeCategoryName(creator.professionalInfo?.categories?.[0] || creator.professionalInfo?.category || creator.category || creator.categories?.[0] || "Others")] || "📁"}</span>
-
-                                <span>{normalizeCategoryName(creator.professionalInfo?.categories?.[0] || creator.professionalInfo?.category || creator.category || creator.categories?.[0] || "Others")}</span>
-
-                              </p>
-
-                            </div>
-
-                          </div>
-
-                        ))
-
-                      ) : (
-
-                        searchQuery.length < 2 ? null : <div className="p-4 text-center text-gray-400">No results found</div>
 
                       )}
 
@@ -5933,7 +5922,7 @@ export function Dashboard() {
 
                         avatar: profile.personalInfo?.profileImage,
 
-                        category: profile.professionalInfo?.categories?.join(', ') || '',
+                        categories: profile.professionalInfo?.categories || [],
 
                         // level: profile.professionalInfo?.title || '',
 

@@ -245,23 +245,142 @@ export const getBestCreatorsForBrand = asyncHandler(async (req: Request, res: Re
     const preference = await BrandPreference.findOne({ brandId });
     
     if (preference) {
-      // Use preference-based recommendations
+      console.log('🎯 Found brand preferences:', preference);
+      
+      // Parse category string into array (it's stored as comma-separated string)
+      const preferredCategories = preference.category ? 
+        preference.category.split(',').map(cat => cat.trim()) : [];
+      
+      // Parse social media preferences (should be array)
+      const socialMediaPrefs = preference.socialMediaPreferences || [];
+      
+      // Parse age targeting (comma-separated string)
+      const ageTargets = preference.ageTargeting ? 
+        preference.ageTargeting.split(',').map(age => age.trim()) : [];
+      
+      // Parse gender targeting (comma-separated string)
+      const genderTargets = preference.genderTargeting ? 
+        preference.genderTargeting.split(',').map(gender => gender.trim()) : [];
+      
+      // Build comprehensive query based on preferences
       const query: any = {
         status: 'published',
-        'publishInfo.isPublished': true,
-        $or: [
-          { 'professionalInfo.categories': { $in: [preference.category] } },
-          ...(preference.brandValues && preference.brandValues.length > 0 ? [{ 'professionalInfo.tags': { $in: preference.brandValues } }] : []),
-          ...(preference.marketingInterests && preference.marketingInterests.length > 0 ? [{ 'professionalInfo.tags': { $in: preference.marketingInterests } }] : []),
-          { 'socialMedia.primaryPlatform': { $in: preference.socialMediaPreferences || [] } }
+        $and: [
+          {
+            $or: [
+              { 'publishInfo.isPublished': true },
+              { 'publishInfo.isPublished': { $exists: false } },
+              { 'publishInfo': { $exists: false } }
+            ]
+          },
+          {
+            $or: [
+              { isActive: { $ne: false } },
+              { isActive: { $exists: false } }
+            ]
+          }
         ]
       };
       
-      const creators = await CreatorProfile.find(query)
-        .sort({ 'metrics.ratings.average': -1, 'metrics.projectsCompleted': -1 })
-        .limit(10);
+      // Add category matching
+      if (preferredCategories.length > 0) {
+        query.$and.push({
+          $or: [
+            { 'professionalInfo.categories': { $in: preferredCategories } },
+            { 'professionalInfo.category': { $in: preferredCategories } }
+          ]
+        });
+      }
       
-      res.status(200).json({ success: true, data: creators });
+      // Add social media platform matching
+      if (socialMediaPrefs.length > 0) {
+        query.$and.push({
+          $or: [
+            { 'socialMedia.primaryPlatform': { $in: socialMediaPrefs } },
+            { 'socialMedia.socialProfiles': { $exists: true } }
+          ]
+        });
+      }
+      
+      // Add brand values and marketing interests matching
+      const allTags = [
+        ...(preference.brandValues || []),
+        ...(preference.marketingInterests || [])
+      ];
+      
+      if (allTags.length > 0) {
+        query.$and.push({
+          $or: [
+            { 'professionalInfo.tags': { $in: allTags } },
+            { 'professionalInfo.expertise': { $in: allTags } },
+            { 'professionalInfo.skills': { $in: allTags } }
+          ]
+        });
+      }
+      
+      console.log('🎯 Query built:', JSON.stringify(query, null, 2));
+      
+      // Find creators matching preferences
+      let creators = await CreatorProfile.find(query)
+        .populate('userId', 'fullName username avatar email')
+        .sort({ 'metrics.ratings.average': -1, 'metrics.projectsCompleted': -1 })
+        .limit(20);
+      
+      // If we have preferences but no matches, try a more relaxed search
+      if (creators.length === 0) {
+        console.log('🎯 No exact matches found, trying relaxed search...');
+        
+        const relaxedQuery: any = {
+          status: 'published',
+          $and: [
+            {
+              $or: [
+                { 'publishInfo.isPublished': true },
+                { 'publishInfo.isPublished': { $exists: false } },
+                { 'publishInfo': { $exists: false } }
+              ]
+            },
+            {
+              $or: [
+                { isActive: { $ne: false } },
+                { isActive: { $exists: false } }
+              ]
+            }
+          ]
+        };
+        
+        // Try matching just categories
+        if (preferredCategories.length > 0) {
+          relaxedQuery.$and.push({
+            $or: [
+              { 'professionalInfo.categories': { $in: preferredCategories } },
+              { 'professionalInfo.category': { $in: preferredCategories } }
+            ]
+          });
+        }
+        
+        creators = await CreatorProfile.find(relaxedQuery)
+          .populate('userId', 'fullName username avatar email')
+          .sort({ 'metrics.ratings.average': -1, 'metrics.projectsCompleted': -1 })
+          .limit(20);
+      }
+      
+      // Apply additional filtering based on budget and other preferences
+      if (preference.budget && creators.length > 0) {
+        creators = creators.filter(creator => {
+          const creatorPrice = creator.pricing?.packages?.standard?.price || 
+                              creator.pricing?.packages?.basic?.price || 
+                              creator.pricing?.packages?.premium?.price || 0;
+          return creatorPrice <= preference.budget;
+        });
+      }
+      
+      // Apply diversity algorithm to ensure variety
+      const diverseCreators = applyDiversityAlgorithm(creators);
+      
+      console.log(`🎯 Found ${diverseCreators.length} creators matching preferences`);
+      
+      res.status(200).json({ success: true, data: diverseCreators.slice(0, 10) });
       return;
     }
     

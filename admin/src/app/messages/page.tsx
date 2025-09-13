@@ -92,7 +92,15 @@ export default function MessagesPage() {
         });
         if (!res.ok) throw new Error("Failed to fetch messages");
         const data = await res.json();
-        setMessages(Array.isArray(data) ? data : []);
+        // Filter out null/undefined messages and ensure they have required properties
+        const validMessages = (Array.isArray(data) ? data : [])
+          .filter(msg => 
+            msg && 
+            msg._id && 
+            msg.sender && 
+            msg.sender._id
+          );
+        setMessages(validMessages);
       } catch (err: any) {
         setErrorMessages(err.message || "Failed to fetch messages");
       } finally {
@@ -191,7 +199,7 @@ export default function MessagesPage() {
               <div style={{ color: '#888', fontSize: 16, textAlign: 'center', marginTop: 60 }}>No messages in this conversation.</div>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {messages.map(msg => {
+                {messages.filter(msg => msg && msg.sender && msg._id).map(msg => {
                   const isMe = msg.sender._id === currentUserId;
                   return (
                     <li key={msg._id} style={{ display: 'flex', flexDirection: isMe ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 12 }}>

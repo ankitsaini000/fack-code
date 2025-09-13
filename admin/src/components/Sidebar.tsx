@@ -13,10 +13,15 @@ const sidebarLinks = [
   { label: "Invoices", icon: "🧾", route: "/invoices" }, // Added Invoices link
   { label: "Messages", icon: "💬", route: "/messages" },
   { label: "Documents / verifaiction", icon: "📄", route: "/documents-verification" }, // Added Documents link
+  { label: "Resources", icon: "📚", route: "/resources" }, // Added Resources link
+  { label: "Case Studies", icon: "📊", route: "/case-studies" }, // Added Case Studies link
+  { label: "Success Stories", icon: "🏆", route: "/success-stories" }, // Added Success Stories link
   { label: "All Promotions", icon: "🎁", route: "/all-promotions" }, // Added All Promotions link
   { label: "Quote Requests", icon: "📝", route: "/quote-requests" }, // Added Quote Requests link
   { label: "Work Submissions", icon: "📦", route: "/work-submissions" }, // Added Work Submissions link
   { label: "Suspend/Deactivate Account", icon: "⛔", route: "/suspend-account" }, // Added link
+  { label: "Live Support", icon: "🎧", route: "/live-support" }, // Added Live Support link
+  { label: "Support Demo", icon: "🚀", route: "/support-demo" }, // Added Support Demo link
   { label: "People", icon: "👥" },
   { label: "Activities", icon: "📝" },
   { label: "Get Started", icon: "❓", support: true },

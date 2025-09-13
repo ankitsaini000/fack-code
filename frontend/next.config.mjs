@@ -36,8 +36,9 @@ const nextConfig = {
   async rewrites() {
     if (process.env.NODE_ENV === 'development') {
       return [
+        // Exclude contact-info from rewrites to use local API route
         {
-          source: '/api/:path*',
+          source: '/api/((?!contact-info).*)',
           destination: 'https://rwew.onrender.com/api/:path*',
         },
       ];

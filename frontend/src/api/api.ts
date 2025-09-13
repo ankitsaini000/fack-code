@@ -3,7 +3,7 @@
 // - If not provided, default to the backend URL with /api
 const rawApiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
 const cleanedApiBase = rawApiBase.replace(/\/+$/, '');
-const API_URL = cleanedApiBase || 'https://rwew.onrender.com/api';
+const API_URL = cleanedApiBase || 'https://rwew.onrender.com';
 
 // Around line 1214 where the createNewCreatorProfile function is defined
 export const createNewCreatorProfile = async (profileData: any) => {

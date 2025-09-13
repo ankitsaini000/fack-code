@@ -3,7 +3,7 @@
 // Change URLs here or use environment variables
 
 // API Configuration
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://rwew.onrender.com';
 
 // Frontend URL (for redirects, callbacks, etc.)
 export const FRONTEND_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || 'http://localhost:3000';

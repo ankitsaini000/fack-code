@@ -1,0 +1,59 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = __importDefault(require("express"));
+// @ts-ignore
+const adminResourcesController = __importStar(require("../controllers/adminResourcesController"));
+const { getAllResources, getResourceById, createResource, updateResourceStatus, updateResource, deleteResource, getResourceStats, upload } = adminResourcesController;
+const auth_1 = require("../middleware/auth");
+const router = express_1.default.Router();
+// Get all resources
+router.get('/', auth_1.protect, getAllResources);
+// Get resource statistics
+router.get('/stats', auth_1.protect, getResourceStats);
+// Get single resource by ID
+router.get('/:id', auth_1.protect, getResourceById);
+// Create new resource (with file upload)
+router.post('/', auth_1.protect, upload.single('file'), createResource);
+// Update resource status (activate/deactivate)
+router.patch('/:id/status', auth_1.protect, updateResourceStatus);
+// Update resource details
+router.put('/:id', auth_1.protect, updateResource);
+// Delete resource
+router.delete('/:id', auth_1.protect, deleteResource);
+exports.default = router;

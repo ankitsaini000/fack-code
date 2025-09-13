@@ -79,8 +79,17 @@ export default function MessagesPage() {
       setLoading(true);
       setError(null);
       const data = await getConversations();
+      // Filter out null/undefined conversations and ensure they have required properties
+      const validConversations = (Array.isArray(data) ? data : [])
+        .filter(conversation => 
+          conversation && 
+          conversation._id && 
+          conversation.otherUser && 
+          conversation.otherUser._id
+        );
+      
       // Sort conversations by lastMessage?.createdAt descending, fallback to createdAt
-      const sorted = data.sort((a: Conversation, b: Conversation) => {
+      const sorted = validConversations.sort((a: Conversation, b: Conversation) => {
         const dateA = a.lastMessage?.createdAt ? new Date(a.lastMessage.createdAt).getTime() : new Date(a.createdAt).getTime();
         const dateB = b.lastMessage?.createdAt ? new Date(b.lastMessage.createdAt).getTime() : new Date(b.createdAt).getTime();
         return dateB - dateA;
@@ -151,45 +160,45 @@ export default function MessagesPage() {
           }
         >
           {/* Sticky Header */}
-          <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-gray-100 p-4 flex items-center justify-between shadow-sm">
-            <div className="flex items-center gap-3">
+          <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-gray-100 p-2 md:p-4 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-2 md:gap-3">
               {/* Back button for mobile only */}
               <button
                 onClick={() => router.back()}
-                className="md:hidden p-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors"
+                className="md:hidden p-1.5 rounded-full hover:bg-gray-100 text-gray-700 transition-colors"
                 aria-label="Go back"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
+              <h1 className="text-lg md:text-2xl font-bold text-gray-900">Messages</h1>
             </div>
             {/* Floating Action Button (placeholder) */}
             <button
-              className="ml-2 p-2 rounded-full bg-purple-600 hover:bg-purple-700 text-white shadow transition"
+              className="ml-2 p-1.5 md:p-2 rounded-full bg-purple-600 hover:bg-purple-700 text-white shadow transition"
               title="Start new conversation"
               aria-label="Start new conversation"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 md:h-5 md:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
             </button>
           </div>
-          <div className="p-2 md:p-4">
+          <div className="p-1 md:p-4">
             {conversations.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="text-gray-400 mb-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="text-center py-8 md:py-12">
+                <div className="text-gray-400 mb-3 md:mb-4">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 md:h-12 md:w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                   </svg>
                 </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">No Messages Yet</h3>
-                <p className="text-gray-600">Start a conversation with a creator to see your messages here.</p>
+                <h3 className="text-base md:text-lg font-medium text-gray-900 mb-1 md:mb-2">No Messages Yet</h3>
+                <p className="text-sm md:text-base text-gray-600">Start a conversation with a creator to see your messages here.</p>
               </div>
             ) :
-              <div className="space-y-2 md:space-y-4">
-                {conversations.map((conversation) => (
+              <div className="space-y-1 md:space-y-4">
+                {conversations.filter(conversation => conversation && conversation._id).map((conversation) => (
                   <div
                     key={conversation._id}
                     onClick={() => {
@@ -236,21 +245,8 @@ export default function MessagesPage() {
           }
         >
           {selectedConversation ? (
-            <div className="h-full w-full flex flex-col">
-              {/* Back button for mobile */}
-              <div className="md:hidden flex items-center p-2 border-b bg-white/90 backdrop-blur-md sticky top-0 z-10">
-                <button
-                  onClick={handleBackToList}
-                  className="p-2 rounded-full hover:bg-gray-100 text-gray-700"
-                  aria-label="Back to conversations"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                  </svg>
-                </button>
-                <span className="ml-2 font-medium text-gray-900">Chat</span>
-              </div>
-              <div className="flex-1 flex flex-col">
+            <div className="h-full w-full flex flex-col relative">
+              <div className="flex-1 flex flex-col min-h-0">
                 <ChatWindow
                   conversationId={selectedConversation._id}
                   otherParticipant={selectedConversation.otherParticipant}
@@ -258,9 +254,16 @@ export default function MessagesPage() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-center h-full text-gray-500 animate-fade-in">
-              <span className="hidden md:block">Select a conversation to start chatting</span>
-              <span className="md:hidden">Select a conversation</span>
+            <div className="flex items-center justify-center h-full text-gray-500 animate-fade-in px-4">
+              <div className="text-center">
+                <div className="text-gray-400 mb-4">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                  </svg>
+                </div>
+                <span className="hidden md:block text-lg">Select a conversation to start chatting</span>
+                <span className="md:hidden text-base">Select a conversation</span>
+              </div>
             </div>
           )}
         </div>

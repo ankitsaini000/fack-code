@@ -7,6 +7,7 @@ import { Instagram, Twitter, Facebook, Youtube, Plus, Minus, Mail, ArrowRight, G
 export function Footer() {
 	const [isCreator, setIsCreator] = useState(false);
 	const [openSection, setOpenSection] = useState<string | null>(null);
+	const [isModalOpen, setIsModalOpen] = useState(false);
 	
 	useEffect(() => {
 		// Check if the user is already a creator
@@ -30,6 +31,27 @@ export function Footer() {
 		};
 		
 		checkCreatorStatus();
+	}, []);
+
+	// Check for modal state via CSS class on body
+	useEffect(() => {
+		const checkModalState = () => {
+			const hasModalClass = document.body.classList.contains('quote-request-modal-open') || 
+								 document.body.classList.contains('custom-quote-modal-open');
+			setIsModalOpen(hasModalClass);
+		};
+		
+		// Initial check
+		checkModalState();
+		
+		// Watch for changes to the body class
+		const observer = new MutationObserver(checkModalState);
+		observer.observe(document.body, { 
+			attributes: true, 
+			attributeFilter: ['class'] 
+		});
+		
+		return () => observer.disconnect();
 	}, []);
 
 	// Enhanced link groups with icons
@@ -59,6 +81,9 @@ export function Footer() {
 	const toggleSection = (sectionId: string) => {
 		setOpenSection(openSection === sectionId ? null : sectionId);
 	};
+
+	// Hide footer when modal is open
+	if (isModalOpen) return null;
 
 	return (
 		<footer className="bg-gradient-to-br from-gray-50 to-purple-50 border-t border-gray-200">

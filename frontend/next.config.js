@@ -86,10 +86,19 @@ const nextConfig = {
     ],
     serverComponentsExternalPackages: ['mongoose'],
   },
-  // Temporarily disable API rewrites to test forgot-password routes
-  // async rewrites() {
-  //   return [];
-  // },
+  // API rewrites configuration
+  async rewrites() {
+    if (process.env.NODE_ENV === 'development') {
+      return [
+        // Exclude contact-info from rewrites to use local API route
+        {
+          source: '/api/((?!contact-info).*)',
+          destination: 'https://rwew.onrender.com/api/:path*',
+        },
+      ];
+    }
+    return [];
+  },
   // Webpack configuration
   webpack: (config, { isServer }) => {
     // Enable top-level await

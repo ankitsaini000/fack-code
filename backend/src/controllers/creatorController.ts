@@ -178,7 +178,7 @@ export const getCreators = asyncHandler(async (req: Request, res: Response) => {
     };
     
     const creators = await CreatorProfile.find(filter)
-      .select('-__v')
+    .select('-__v')
       .populate('userId', 'fullName email avatar')
       .sort({ 'metrics.ratings.average': -1, createdAt: -1 })
       .skip((Number(page) - 1) * Number(limit))
@@ -188,8 +188,8 @@ export const getCreators = asyncHandler(async (req: Request, res: Response) => {
     
     console.log(`✅ CONTROLLER: Found ${creators.length} creators out of ${totalCount} total`);
   
-    res.status(200).json({
-      success: true,
+  res.status(200).json({
+    success: true,
       count: totalCount,
       data: creators,
       pagination: {
@@ -3381,21 +3381,21 @@ export const searchCreators = asyncHandler(async (req: Request, res: Response) =
   try {
     console.log('🔍 CONTROLLER: Using CreatorProfile direct search for searchCreators');
     console.log('📋 CONTROLLER: Raw query parameters:', req.query);
-    
-    const searchParams = {
-      search: search as string,
-      categories: category && category !== 'All Categories' ? [category as string] : undefined,
-      tags: tags ? (Array.isArray(tags) ? tags : [tags]) as string[] : undefined,
-      platform: platform as string,
-      location: location ? {
-        state: (location as any).state,
-        country: (location as any).country
-      } : undefined,
-      limit: Number(limit),
-      skip: (Number(page) - 1) * Number(limit),
-      sortBy: sortBy as string
-    };
-    
+      
+      const searchParams = {
+        search: search as string,
+        categories: category && category !== 'All Categories' ? [category as string] : undefined,
+        tags: tags ? (Array.isArray(tags) ? tags : [tags]) as string[] : undefined,
+        platform: platform as string,
+        location: location ? {
+          state: (location as any).state,
+          country: (location as any).country
+        } : undefined,
+        limit: Number(limit),
+        skip: (Number(page) - 1) * Number(limit),
+        sortBy: sortBy as string
+      };
+      
     console.log('🔧 CONTROLLER: Processed search parameters:', searchParams);
     
     const searchResult = await CreatorSearchService.searchCreatorsWithFallback(searchParams);
@@ -3411,43 +3411,43 @@ export const searchCreators = asyncHandler(async (req: Request, res: Response) =
         lastName: c.personalInfo?.lastName
       }))
     });
-    
-    // Save search to history
-    try {
-      const searchHistoryData = {
-        userId: userId,
-        query: search as string || '',
-        filters: {
-          category: category as string,
-          tags: tags as string[],
-          platform: platform as string,
-          location: location,
-          priceRange: priceMin || priceMax ? { min: priceMin, max: priceMax } : undefined,
-          followersRange: followersMin || followersMax ? { min: followersMin, max: followersMax } : undefined
-        },
+        
+        // Save search to history
+        try {
+          const searchHistoryData = {
+            userId: userId,
+            query: search as string || '',
+            filters: {
+              category: category as string,
+              tags: tags as string[],
+              platform: platform as string,
+              location: location,
+              priceRange: priceMin || priceMax ? { min: priceMin, max: priceMax } : undefined,
+              followersRange: followersMin || followersMax ? { min: followersMin, max: followersMax } : undefined
+            },
         results: searchResult.creators.length,
-        responseTime: Date.now() - startTime
-      };
-      
-      await SearchHistory.create(searchHistoryData);
-    } catch (historyError) {
-      console.error('Error saving search history:', historyError);
-    }
+            responseTime: Date.now() - startTime
+          };
+          
+          await SearchHistory.create(searchHistoryData);
+        } catch (historyError) {
+          console.error('Error saving search history:', historyError);
+        }
     
     console.log('📤 CONTROLLER: Sending response with', searchResult.creators.length, 'creators');
-    
-    res.status(200).json({
-      success: true,
-      data: {
+        
+        res.status(200).json({
+          success: true,
+          data: {
         creators: searchResult.creators,
-        total: searchResult.totalCount,
-        page: Number(page),
-        limit: Number(limit),
-        hasMore: searchResult.hasMore
-      },
+            total: searchResult.totalCount,
+            page: Number(page),
+            limit: Number(limit),
+            hasMore: searchResult.hasMore
+          },
       searchMethod: 'direct_creator_profile_search',
-      responseTime: Date.now() - startTime
-    });
+          responseTime: Date.now() - startTime
+        });
   } catch (error) {
     console.error('Error searching creators:', error);
     res.status(500);

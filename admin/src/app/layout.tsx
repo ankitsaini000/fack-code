@@ -1,5 +1,6 @@
 "use client";
 
+import './globals.css';
 import Sidebar from '../components/Sidebar';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';

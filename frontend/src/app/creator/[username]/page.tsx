@@ -562,14 +562,14 @@ export default function CreatorProfilePage({ params }: { params: { username: str
     setDescription(detailedDescription);
     
     // Show toast based on data source
-    if (source === 'localStorage') {
-      toast("Profile loaded from local cache. Data may not be up to date.", {
-        icon: '⚠️',
-        duration: 4000
-      });
-    } else if (source === 'api') {
-      toast.success('Profile loaded successfully from server!');
-    }
+    // if (source === 'localStorage') {
+    //   toast("Profile loaded from local cache. Data may not be up to date.", {
+    //     icon: '⚠️',
+    //     duration: 4000
+    //   });
+    // } else if (source === 'api') {
+    //   toast.success('Profile loaded successfully from server!');
+    // }
     
     // Set reviews from creator profile if available
     if (Array.isArray(data.reviews)) {

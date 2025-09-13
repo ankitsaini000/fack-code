@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
-import { Send, Paperclip, Image, File, UserCircle2, DollarSign } from 'lucide-react';
+import { Send, Paperclip, Image, File, UserCircle2, DollarSign, ArrowLeft } from 'lucide-react';
 import { useSocket } from '@/hooks/useSocket';
 import { getConversationMessages, sendMessage, sendMessageToCreator, markMessagesAsRead, getOffersByConversation } from '@/services/api';
 import { useRouter } from 'next/navigation';
@@ -492,6 +492,15 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
       {file && <FilePreviewModal />}
       {/* Sticky Header with participant info */}
       <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-gray-100 px-4 py-3 flex items-center gap-3 shadow-sm">
+        {/* Back Button - Mobile Only */}
+        <button
+          onClick={() => router.back()}
+          className="flex items-center justify-center w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors md:hidden"
+          title="Go back"
+        >
+          <ArrowLeft className="w-4 h-4 text-gray-600" />
+        </button>
+        
         {otherParticipant.avatar && String(otherParticipant.avatar).trim() ? (
           <img
             src={String(otherParticipant.avatar)}
@@ -529,7 +538,7 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
         </button>
       </div>
       {/* Messages and Offers */}
-      <div className="flex-1 overflow-y-auto px-2 md:px-6 py-4 space-y-2 bg-gradient-to-br from-white to-purple-50">
+      <div className="flex-1 overflow-y-auto px-2 md:px-6 py-4 pb-20 md:pb-4 space-y-2 bg-gradient-to-br from-white to-purple-50">
         {/* Combine messages and offers and sort by creation time */}
         {[...messages, ...offers.map(offer => ({
           _id: offer._id,
@@ -586,28 +595,48 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
         <div ref={messagesEndRef} />
       </div>
       {/* Input area */}
-      <div className="border-t border-gray-200 bg-white/90 backdrop-blur-md px-4 py-3 flex items-center gap-2 sticky bottom-0">
+      <div className="border-t border-gray-200 bg-white/90 backdrop-blur-md px-4 py-3 flex items-center gap-2 fixed bottom-0 left-0 right-0 z-20 md:relative md:z-auto md:sticky md:bottom-0 md:left-auto md:right-auto">
         <form onSubmit={e => { e.preventDefault(); handleSend(); }} className="flex w-full gap-1 items-center">
-          {/* File upload button */}
+          {/* File upload input */}
           <input
             type="file"
             ref={fileInputRef}
             onChange={handleFileSelect}
             className="hidden"
           />
+          
+          {/* Make Offer Button - First (Dollar Icon) */}
+          {(user?.role === 'brand' || user?.role === 'creator') && (
+            <button
+              type="button"
+              onClick={() => setShowOfferModal(true)}
+              className="make-offer-btn flex items-center justify-center px-1 py-1 rounded-full bg-transparent transition"
+              title="Make an offer"
+              disabled={isUploading}
+            >
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gradient-to-r from-green-100 to-emerald-100 hover:from-green-200 hover:to-emerald-200">
+                <DollarSign className="w-4 h-4 text-green-600" />
+              </span>
+            </button>
+          )}
+          
+          {/* File upload button - Second (Paperclip Icon) */}
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="attachment-btn flex items-center justify-center px-2 py-2 sm:px-3 sm:py-3 rounded-full bg-transparent transition"
+            className="attachment-btn flex items-center justify-center px-1 py-1 rounded-full bg-transparent transition"
             title="Attach file"
             disabled={isUploading}
           >
-            <span className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gray-100 hover:bg-purple-100">
-              <Paperclip className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600" />
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gray-100 hover:bg-purple-100">
+              <Paperclip className="w-4 h-4 text-purple-600" />
             </span>
           </button>
+          
           {/* Inline File Preview (desktop only, next to attachment) */}
           {file && <InlineFilePreview />}
+          
+          {/* Input Field - Third */}
           <input
             type="text"
             value={newMessage}
@@ -617,20 +646,8 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
             disabled={isUploading}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { handleSend(); } }}
           />
-          {/* Make Offer Button - Show for both brands and creators */}
-          {(user?.role === 'brand' || user?.role === 'creator') && (
-            <button
-              type="button"
-              onClick={() => setShowOfferModal(true)}
-              className="make-offer-btn flex items-center justify-center px-2 py-2 sm:px-3 sm:py-3 rounded-full bg-transparent transition"
-              title="Make an offer"
-              disabled={isUploading}
-            >
-              <span className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-r from-green-100 to-emerald-100 hover:from-green-200 hover:to-emerald-200">
-                <DollarSign className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
-              </span>
-            </button>
-          )}
+          
+          {/* Send Button - Fourth (Last) */}
           <button
             type="submit"
             disabled={isUploading || (!newMessage.trim() && !file)}

@@ -12,6 +12,8 @@ import savedPromotionRoutes from './routes/savedPromotionRoutes';
 import phoneAuthRoutes from './routes/phoneAuthRoutes';
 import paymentVerificationRoutes from './routes/paymentVerificationRoutes';
 import testRoutes from './routes/testRoutes';
+import contactInfoRoutes from './routes/contactInfoRoutesMinimal';
+import contactFormRoutes from './routes/contactFormRoutes';
 
 const app = express();
 
@@ -38,5 +40,10 @@ app.use('/api/saved-promotions', savedPromotionRoutes);
 app.use('/api/auth/phone', phoneAuthRoutes);
 app.use('/api/payment-verifications', paymentVerificationRoutes);
 app.use('/api/test', testRoutes);
+app.use('/api/contact-info', contactInfoRoutes);
+console.log('ContactInfo routes registered at /api/contact-info');
+
+app.use('/api/contact-form', contactFormRoutes);
+console.log('ContactForm routes registered at /api/contact-form');
 
 export default app;

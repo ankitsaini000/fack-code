@@ -3,7 +3,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Button } from '../ui/button';
 import { Sparkles } from 'lucide-react';
-import { getCategories, getMarketingCampaignTypes } from '../../services/api';
+import { getCategories } from '../../services/api';
 
 interface BrandSignupPopupProps {
   isOpen: boolean;
@@ -32,7 +32,6 @@ export const BrandSignupPopup: React.FC<BrandSignupPopupProps> = ({ isOpen, onCl
   });
   const [formData, setFormData] = useState({
     category: [] as string[],
-    marketingCampaignType: '',
     physicalAppearance: '', // 'yes' or 'no'
     targetAudience: '',
     targetAgeRanges: [] as string[],
@@ -45,9 +44,6 @@ export const BrandSignupPopup: React.FC<BrandSignupPopupProps> = ({ isOpen, onCl
   const [categories, setCategories] = useState<{ name: string; subcategories?: { name: string }[] }[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
-  const [marketingCampaignTypes, setMarketingCampaignTypes] = useState<{ name: string }[]>([]);
-  const [marketingCampaignTypesLoading, setMarketingCampaignTypesLoading] = useState(true);
-  const [marketingCampaignTypesError, setMarketingCampaignTypesError] = useState<string | null>(null);
 
   useEffect(() => {
     setCategoriesLoading(true);
@@ -57,12 +53,6 @@ export const BrandSignupPopup: React.FC<BrandSignupPopupProps> = ({ isOpen, onCl
       .catch(() => setCategoriesError('Failed to load categories'))
       .finally(() => setCategoriesLoading(false));
 
-    setMarketingCampaignTypesLoading(true);
-    setMarketingCampaignTypesError(null);
-    getMarketingCampaignTypes()
-      .then((types) => setMarketingCampaignTypes(types))
-      .catch(() => setMarketingCampaignTypesError('Failed to load marketing campaign types'))
-      .finally(() => setMarketingCampaignTypesLoading(false));
   }, []);
 
   if (!isOpen) return null;
@@ -108,10 +98,9 @@ export const BrandSignupPopup: React.FC<BrandSignupPopupProps> = ({ isOpen, onCl
   };
 
   // Progress calculation - updated to reflect removed fields
-  const totalFields = 6 + (isSignedIn ? 0 : 5);
+  const totalFields = 5 + (isSignedIn ? 0 : 5);
   const filledFields = [
     ...(formData.category.length ? ['x'] : []),
-    formData.marketingCampaignType,
     formData.physicalAppearance,
     formData.budgetMin,
     formData.budgetMax,
@@ -174,27 +163,6 @@ export const BrandSignupPopup: React.FC<BrandSignupPopupProps> = ({ isOpen, onCl
             <div>
               <h3 className="font-semibold text-gray-700 mb-2 text-base">Campaign Details</h3>
               <div className="space-y-2">
-                <div>
-                  <Label htmlFor="marketingCampaignType">Marketing Campaign Type</Label>
-                  {marketingCampaignTypesLoading ? (
-                    <div className="text-gray-500 text-sm py-2">Loading campaign types...</div>
-                  ) : marketingCampaignTypesError ? (
-                    <div className="text-red-500 text-sm py-2">{marketingCampaignTypesError}</div>
-                  ) : (
-                    <select
-                      id="marketingCampaignType"
-                      name="marketingCampaignType"
-                      value={formData.marketingCampaignType || ''}
-                      onChange={handleFormChange}
-                      className="w-full border rounded-md p-2"
-                    >
-                      <option value="">Select Marketing Campaign Type</option>
-                      {marketingCampaignTypes.map((type) => (
-                        <option key={type.name} value={type.name}>{type.name}</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
                 <div>
                   <Label>Category (Select Multiple) {formData.category.length > 0 && `(${formData.category.length} selected)`}</Label>
                   {categoriesLoading ? (

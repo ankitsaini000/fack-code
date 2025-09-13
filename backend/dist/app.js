@@ -17,6 +17,8 @@ const savedPromotionRoutes_1 = __importDefault(require("./routes/savedPromotionR
 const phoneAuthRoutes_1 = __importDefault(require("./routes/phoneAuthRoutes"));
 const paymentVerificationRoutes_1 = __importDefault(require("./routes/paymentVerificationRoutes"));
 const testRoutes_1 = __importDefault(require("./routes/testRoutes"));
+const contactInfoRoutesMinimal_1 = __importDefault(require("./routes/contactInfoRoutesMinimal"));
+const contactFormRoutes_1 = __importDefault(require("./routes/contactFormRoutes"));
 const app = (0, express_1.default)();
 // Middleware
 app.use((0, cors_1.default)({
@@ -39,4 +41,8 @@ app.use('/api/saved-promotions', savedPromotionRoutes_1.default);
 app.use('/api/auth/phone', phoneAuthRoutes_1.default);
 app.use('/api/payment-verifications', paymentVerificationRoutes_1.default);
 app.use('/api/test', testRoutes_1.default);
+app.use('/api/contact-info', contactInfoRoutesMinimal_1.default);
+console.log('ContactInfo routes registered at /api/contact-info');
+app.use('/api/contact-form', contactFormRoutes_1.default);
+console.log('ContactForm routes registered at /api/contact-form');
 exports.default = app;

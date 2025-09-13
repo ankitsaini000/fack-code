@@ -70,14 +70,38 @@ export default function CategoryPage() {
       setCategory(found);
       const creatorsRes = await getFilteredCreators({ category: categoryParam, limit: 12 });
       setCreators(creatorsRes.creators || []);
-      let moreRes = await getFilteredCreators({ category: categoryParam, limit: 24 });
-      let more = moreRes.creators || [];
-      // Fallback: If no more creators in this category, show from all categories
-      if (more.length === 0) {
-        moreRes = await getFilteredCreators({ limit: 24 });
-        more = moreRes.creators || [];
+      // Get creators from different categories (exclude the current category)
+      const allCategories = await getCategories();
+      const otherCategories = allCategories
+        .filter((cat: any) => normalizeCategoryName(cat.name) !== categoryParam)
+        .map((cat: any) => normalizeCategoryName(cat.name))
+        .slice(0, 3); // Get 3 different categories
+      
+      let more: any[] = [];
+      
+      // Try to get creators from other categories
+      for (const otherCategory of otherCategories) {
+        const moreRes = await getFilteredCreators({ category: otherCategory, limit: 8 });
+        if (moreRes.creators && moreRes.creators.length > 0) {
+          more = [...more, ...moreRes.creators];
+        }
       }
-      setMoreCreators(more);
+      
+      // If we don't have enough creators from other categories, get some from all categories
+      if (more.length < 12) {
+        const fallbackRes = await getFilteredCreators({ limit: 24 });
+        const fallbackCreators = fallbackRes.creators || [];
+        // Filter out creators that are already in the main section
+        const mainCreatorIds = creators.map(c => c.id || c._id);
+        const filteredFallback = fallbackCreators.filter((c: any) => !mainCreatorIds.includes(c.id || c._id));
+        more = [...more, ...filteredFallback];
+      }
+      
+      // Remove duplicates and limit to 24
+      const uniqueMore = more.filter((creator, index, self) => 
+        index === self.findIndex(c => (c.id || c._id) === (creator.id || creator._id))
+      ).slice(0, 24);
+      setMoreCreators(uniqueMore);
       setLoading(false);
     }
     fetchData();

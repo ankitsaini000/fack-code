@@ -395,9 +395,9 @@ body {
   /* Category Pills */
   .category-pill {
     display: inline-block !important;
-    padding: 0.25rem 0.75rem !important;
-    font-size: 0.75rem !important;
-    font-weight: 700 !important;
+    padding: 0.125rem 0.5rem !important;
+    font-size: 0.625rem !important;
+    font-weight: 600 !important;
     color: #ffffff !important; /* white text */
     background-color: #7c3aed !important; /* purple-600 */
     border: 1px solid #6d28d9 !important; /* purple-700 */

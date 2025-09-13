@@ -24,6 +24,7 @@ import OrderDetailModal from '../../components/creator-dashboard/OrderDetailModa
 import CreatorReviews from '../../components/creator-dashboard/CreatorReviews';
 import CreatorVerifications from '../../components/creator-dashboard/CreatorVerifications';
 import ProfileCompletionButton from '../../components/creator-dashboard/ProfileCompletionButton';
+import ProfileStatusDisplay from '../../components/creator-dashboard/ProfileStatusDisplay';
 import { Order } from '@/types/order';
 
 // Order status type for TypeScript
@@ -1242,6 +1243,9 @@ export default function CreatorDashboardPage() {
             </div>
           </div>
         )}
+        
+        {/* Profile Status Display */}
+        <ProfileStatusDisplay />
         
         {/* Profile Completion Button */}
         <ProfileCompletionButton />

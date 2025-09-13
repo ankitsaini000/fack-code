@@ -22,7 +22,7 @@ interface OfferData {
   service: string;
   description: string;
   price: number;
-  currency: string;
+  currency: string; // Always ₹
   deliveryTime: number; // in days
   revisions: number;
   deliverables: string[];
@@ -41,7 +41,6 @@ const serviceTypes = [
   'Other'
 ];
 
-const currencies = ['₹', 'USD', 'EUR', 'GBP', 'CAD', 'AUD'];
 
 export default function MakeOfferModal({
   conversationId,
@@ -137,31 +136,31 @@ export default function MakeOfferModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-2 md:p-4">
+      <div className="bg-white rounded-xl md:rounded-2xl shadow-2xl w-full max-w-sm md:max-w-2xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-r from-green-400 to-blue-500 flex items-center justify-center">
-              <DollarSign className="w-6 h-6 text-white" />
+        <div className="flex items-center justify-between p-3 md:p-6 border-b border-gray-200">
+          <div className="flex items-center gap-2 md:gap-3">
+            <div className="w-8 h-8 md:w-12 md:h-12 rounded-full bg-gradient-to-r from-green-400 to-blue-500 flex items-center justify-center">
+              <DollarSign className="w-4 h-4 md:w-6 md:h-6 text-white" />
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Make an Offer</h2>
-              <p className="text-gray-600">Negotiate with {otherParticipant.fullName}</p>
+              <h2 className="text-lg md:text-2xl font-bold text-gray-900">Make an Offer</h2>
+              <p className="text-xs md:text-base text-gray-600 hidden md:block">Negotiate with {otherParticipant.fullName}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+            className="p-1.5 md:p-2 rounded-full hover:bg-gray-100 transition-colors"
           >
-            <X className="w-6 h-6 text-gray-500" />
+            <X className="w-4 h-4 md:w-6 md:h-6 text-gray-500" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="p-3 md:p-6 space-y-4 md:space-y-6">
           {/* Service Type */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
               Service Type *
             </label>
             <select
@@ -169,7 +168,7 @@ export default function MakeOfferModal({
               value={offerData.service}
               onChange={handleInputChange}
               required
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
             >
               <option value="">Select a service type</option>
               {serviceTypes.map((service) => (
@@ -180,7 +179,7 @@ export default function MakeOfferModal({
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
               Project Description *
             </label>
             <textarea
@@ -188,56 +187,39 @@ export default function MakeOfferModal({
               value={offerData.description}
               onChange={handleInputChange}
               required
-              rows={4}
-              placeholder="Describe the project requirements, goals, and expectations..."
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              rows={3}
+              placeholder="Describe the project requirements..."
+              className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
             />
           </div>
 
-          {/* Price and Currency */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Price *
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  name="price"
-                  value={offerData.price}
-                  onChange={handleInputChange}
-                  required
-                  min="0"
-                  step="0.01"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">
-                  {offerData.currency}
-                </span>
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Currency
-              </label>
-              <select
-                name="currency"
-                value={offerData.currency}
+          {/* Price */}
+          <div>
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
+              Price (₹) *
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                name="price"
+                value={offerData.price}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                {currencies.map((currency) => (
-                  <option key={currency} value={currency}>{currency}</option>
-                ))}
-              </select>
+                required
+                min="0"
+                step="0.01"
+                className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
+              />
+              <span className="absolute right-2 md:right-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs md:text-sm">
+                ₹
+              </span>
             </div>
           </div>
 
           {/* Delivery Time and Revisions */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-2 md:gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Delivery Time (days) *
+              <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
+                Delivery (days) *
               </label>
               <input
                 type="number"
@@ -246,12 +228,12 @@ export default function MakeOfferModal({
                 onChange={handleInputChange}
                 required
                 min="1"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Number of Revisions
+              <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
+                Revisions
               </label>
               <input
                 type="number"
@@ -259,43 +241,43 @@ export default function MakeOfferModal({
                 value={offerData.revisions}
                 onChange={handleInputChange}
                 min="0"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
               />
             </div>
           </div>
 
           {/* Deliverables */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
               Deliverables
             </label>
-            <div className="space-y-2">
+            <div className="space-y-1 md:space-y-2">
               {offerData.deliverables.map((deliverable, index) => (
-                <div key={index} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
-                  <CheckCircle className="w-4 h-4 text-green-500" />
-                  <span className="flex-1">{deliverable}</span>
+                <div key={index} className="flex items-center gap-2 p-1.5 md:p-2 bg-gray-50 rounded-lg">
+                  <CheckCircle className="w-3 h-3 md:w-4 md:h-4 text-green-500" />
+                  <span className="flex-1 text-xs md:text-sm">{deliverable}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveDeliverable(index)}
                     className="text-red-500 hover:text-red-700"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-3 h-3 md:w-4 md:h-4" />
                   </button>
                 </div>
               ))}
-              <div className="flex gap-2">
+              <div className="flex gap-1 md:gap-2">
                 <input
                   type="text"
                   value={newDeliverable}
                   onChange={(e) => setNewDeliverable(e.target.value)}
-                  placeholder="Add a deliverable..."
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Add deliverable..."
+                  className="flex-1 px-2 md:px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs md:text-sm"
                   onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddDeliverable())}
                 />
                 <button
                   type="button"
                   onClick={handleAddDeliverable}
-                  className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                  className="px-2 md:px-4 py-1.5 md:py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-xs md:text-sm"
                 >
                   Add
                 </button>
@@ -305,23 +287,23 @@ export default function MakeOfferModal({
 
           {/* Terms and Conditions */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
               Terms & Conditions
             </label>
             <textarea
               name="terms"
               value={offerData.terms}
               onChange={handleInputChange}
-              rows={3}
-              placeholder="Any additional terms, conditions, or special requirements..."
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              rows={2}
+              placeholder="Additional terms..."
+              className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
             />
           </div>
 
           {/* Offer Valid Until */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Offer Valid Until *
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2">
+              Valid Until *
             </label>
             <input
               type="date"
@@ -330,49 +312,51 @@ export default function MakeOfferModal({
               onChange={handleInputChange}
               required
               min={new Date().toISOString().split('T')[0]}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 md:px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm md:text-base"
             />
           </div>
 
           {/* Error/Success Messages */}
           {error && (
-            <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <AlertCircle className="w-5 h-5 text-red-500" />
-              <span className="text-red-700">{error}</span>
+            <div className="flex items-center gap-2 p-2 md:p-3 bg-red-50 border border-red-200 rounded-lg">
+              <AlertCircle className="w-4 h-4 md:w-5 md:h-5 text-red-500" />
+              <span className="text-red-700 text-xs md:text-sm">{error}</span>
             </div>
           )}
 
           {success && (
-            <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-              <CheckCircle className="w-5 h-5 text-green-500" />
-              <span className="text-green-700">{success}</span>
+            <div className="flex items-center gap-2 p-2 md:p-3 bg-green-50 border border-green-200 rounded-lg">
+              <CheckCircle className="w-4 h-4 md:w-5 md:h-5 text-green-500" />
+              <span className="text-green-700 text-xs md:text-sm">{success}</span>
             </div>
           )}
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
+          <div className="flex justify-end gap-2 md:gap-4 pt-4 md:pt-6 border-t border-gray-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+              className="px-4 md:px-6 py-2 md:py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors text-sm md:text-base"
               disabled={loading}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-8 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all font-semibold flex items-center gap-2"
+              className="px-4 md:px-8 py-2 md:py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all font-semibold flex items-center gap-1 md:gap-2 text-sm md:text-base"
               disabled={loading}
             >
               {loading ? (
                 <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                  Sending...
+                  <div className="animate-spin rounded-full h-4 w-4 md:h-5 md:w-5 border-2 border-white border-t-transparent"></div>
+                  <span className="hidden md:inline">Sending...</span>
+                  <span className="md:hidden">Send...</span>
                 </>
               ) : (
                 <>
-                  <Send className="w-5 h-5" />
-                  Send Offer
+                  <Send className="w-4 h-4 md:w-5 md:h-5" />
+                  <span className="hidden md:inline">Send Offer</span>
+                  <span className="md:hidden">Send</span>
                 </>
               )}
             </button>
