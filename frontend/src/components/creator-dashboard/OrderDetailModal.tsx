@@ -1,7 +1,7 @@
-import { FileText, Star, X, MessageSquare, ImageIcon, Download, ChevronLeft, Check, Info, Users, DollarSign, Clock, CalendarIcon } from 'lucide-react';
+import { FileText, Star, X, MessageSquare, ImageIcon, Download, ChevronLeft, Check, Info, Users, DollarSign, Clock, CalendarIcon, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Order } from '@/types/order';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface OrderDetailModalProps {
   open: boolean;
@@ -11,6 +11,19 @@ interface OrderDetailModalProps {
   onCancelOrder: (orderId: string, reason: string) => void;
   acceptingOrder: string | null;
   cancellingOrder: string | null;
+  cancellationRequest?: {
+    status: 'pending' | 'approved' | 'rejected';
+    reason: string;
+    amount: number;
+    method: string;
+    notes?: string;
+    processedAt?: string;
+    processedBy?: string;
+    _id?: string;
+  } | null;
+  onApproveCancelRequest?: (cancelRequestId: string) => void;
+  onRejectCancelRequest?: (cancelRequestId: string) => void;
+  isProcessingCancelRequest?: boolean;
 }
 
 export default function OrderDetailModal({
@@ -21,16 +34,77 @@ export default function OrderDetailModal({
   onCancelOrder,
   acceptingOrder,
   cancellingOrder,
+  cancellationRequest,
+  onApproveCancelRequest,
+  onRejectCancelRequest,
+  isProcessingCancelRequest = false,
 }: OrderDetailModalProps) {
+  const [showCancelReasonModal, setShowCancelReasonModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+
+  const handleCancelOrderClick = () => {
+    setShowCancelReasonModal(true);
+  };
+
+  const handleCancelReasonSubmit = () => {
+    if (cancelReason.trim()) {
+      onCancelOrder(order!._id, cancelReason.trim());
+      setShowCancelReasonModal(false);
+      setCancelReason('');
+    }
+  };
+
+  const handleCancelReasonClose = () => {
+    setShowCancelReasonModal(false);
+    setCancelReason('');
+  };
+
+  // Handle modal state and body class management
+  useEffect(() => {
+    if (open) {
+      // Add CSS class to hide bottom bar and prevent scrolling
+      document.body.classList.add('order-detail-modal-open');
+      document.body.style.overflow = 'hidden';
+      
+      // Also add inline style to ensure bottom bar is hidden
+      const bottomBar = document.querySelector('nav[class*="fixed bottom-0"]');
+      if (bottomBar) {
+        (bottomBar as HTMLElement).style.display = 'none';
+      }
+    } else {
+      // Remove CSS class and restore scrolling
+      document.body.classList.remove('order-detail-modal-open');
+      document.body.style.overflow = '';
+      
+      // Restore bottom bar visibility
+      const bottomBar = document.querySelector('nav[class*="fixed bottom-0"]');
+      if (bottomBar) {
+        (bottomBar as HTMLElement).style.display = '';
+      }
+    }
+
+    // Cleanup on unmount
+    return () => {
+      document.body.classList.remove('order-detail-modal-open');
+      document.body.style.overflow = '';
+      
+      // Restore bottom bar visibility
+      const bottomBar = document.querySelector('nav[class*="fixed bottom-0"]');
+      if (bottomBar) {
+        (bottomBar as HTMLElement).style.display = '';
+      }
+    };
+  }, [open]);
+
   if (!open || !order) return null;
 
   const formattedOrderDate = order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '';
   const formattedDeliveryDate = order.deliveryDate ? format(new Date(order.deliveryDate), 'MMM d, yyyy') : 'N/A';
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'USD',
+      currency: 'INR',
     }).format(amount);
   };
 
@@ -58,9 +132,9 @@ export default function OrderDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-lg sm:rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-lg">
-        <div className="p-2 sm:p-6">
+    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-1 sm:p-2">
+      <div className="bg-white rounded-lg sm:rounded-xl w-full max-w-sm sm:max-w-2xl max-h-[95vh] overflow-y-auto shadow-lg">
+        <div className="p-2 sm:p-4">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 sm:mb-6 gap-2">
             <div className="flex items-center">
               <button onClick={onClose} className="mr-2 sm:mr-3 text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100">
@@ -102,7 +176,7 @@ export default function OrderDetailModal({
               </div>
               <div className="text-center">
                 <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">Order Status</p>
-                <span className={`px-3 sm:px-4 py-1 sm:py-2 rounded-full text-xs sm:text-sm font-bold ${getStatusColor(order.status)}`}>{formatStatus(order.status)}</span>
+                 <span className={`px-2 sm:px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>{formatStatus(order.status)}</span>
               </div>
             </div>
           </div>
@@ -149,7 +223,7 @@ export default function OrderDetailModal({
 
               {/* Financial Breakdown */}
               <div className="bg-gray-50 rounded-md sm:rounded-lg p-3 sm:p-6 shadow-sm border border-gray-100 h-fit">
-                <h4 className="text-base sm:text-lg font-bold mb-2 sm:mb-4 text-gray-800 flex items-center border-b pb-1 sm:pb-2"><DollarSign className="w-5 h-5 mr-2 text-gray-500" /> Financial Breakdown</h4>
+                <h4 className="text-base sm:text-lg font-bold mb-2 sm:mb-4 text-gray-800 flex items-center border-b pb-1 sm:pb-2"><span className="w-5 h-5 mr-2 text-gray-500 text-lg font-bold">₹</span> Financial Breakdown</h4>
                 <dl className="space-y-3">
                   {order.packagePrice !== undefined && (
                     <div className="flex justify-between items-center">
@@ -200,7 +274,7 @@ export default function OrderDetailModal({
               <div className="bg-gray-50 rounded-md sm:rounded-lg p-3 sm:p-6 shadow-sm border border-gray-100 h-fit">
                 <h4 className="text-base sm:text-lg font-bold mb-2 sm:mb-4 text-gray-800 flex items-center border-b pb-1 sm:pb-2"><Info className="w-5 h-5 mr-2 text-gray-500" /> Order Status & Dates</h4>
                 <dl className="space-y-2">
-                  <div><dt className="text-xs text-gray-500">Current Status</dt><dd><span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>{formatStatus(order.status)}</span></dd></div>
+                  <div><dt className="text-xs text-gray-500">Current Status</dt><dd><span className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>{formatStatus(order.status)}</span></dd></div>
                   <div><dt className="text-xs text-gray-500">Order Date</dt><dd className="text-base text-gray-900">{formattedOrderDate}</dd></div>
                   <div><dt className="text-xs text-gray-500">Delivery Due Date</dt><dd className="text-base text-gray-900">{formattedDeliveryDate}</dd></div>
                   {order.updatedAt && (
@@ -252,7 +326,7 @@ export default function OrderDetailModal({
 
               {/* Payment Information */}
               <div className="bg-gray-50 rounded-md sm:rounded-lg p-3 sm:p-6 shadow-sm border border-gray-100 h-fit">
-                <h4 className="text-base sm:text-lg font-bold mb-2 sm:mb-4 text-gray-800 flex items-center border-b pb-1 sm:pb-2"><DollarSign className="w-5 h-5 mr-2 text-gray-500" /> Payment Information</h4>
+                <h4 className="text-base sm:text-lg font-bold mb-2 sm:mb-4 text-gray-800 flex items-center border-b pb-1 sm:pb-2"><span className="w-5 h-5 mr-2 text-gray-500 text-lg font-bold">₹</span> Payment Information</h4>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2">
                   <div><dt className="text-xs text-gray-500">Total Amount</dt><dd className="text-base font-medium text-gray-900">{formatCurrency(order.totalAmount)}</dd></div>
                   <div><dt className="text-xs text-gray-500">Payment Status</dt><dd><span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(order.paymentStatus || 'pending')}`}>{formatStatus(order.paymentStatus || 'pending')}</span></dd></div>
@@ -295,7 +369,7 @@ export default function OrderDetailModal({
           {order.status === 'pending' && (
             <div className="flex justify-end space-x-3 mt-8 border-t pt-6">
               <button
-                onClick={() => onCancelOrder(order._id, '')}
+                onClick={handleCancelOrderClick}
                 disabled={cancellingOrder === order._id}
                 className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -330,8 +404,230 @@ export default function OrderDetailModal({
               </button>
             </div>
           )}
+
+          {/* Cancelled Order Status */}
+          {order.status === 'cancelled' && (
+            <div className="mt-8 bg-red-50 p-4 rounded-lg border border-red-200">
+              <div className="flex items-center mb-3">
+                <XCircle className="w-5 h-5 text-red-600 mr-2" />
+                <h4 className="text-lg font-semibold text-red-800">Order Cancelled</h4>
+              </div>
+              {order.refundInfo && (
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-sm font-medium text-gray-700">Cancellation Reason:</span>
+                    <p className="text-sm text-gray-900 mt-1">{order.refundInfo.reason}</p>
+                  </div>
+                  {order.refundInfo.notes && order.refundInfo.notes !== order.refundInfo.reason && (
+                    <div>
+                      <span className="text-sm font-medium text-gray-700">Additional Notes:</span>
+                      <p className="text-sm text-gray-900 mt-1">{order.refundInfo.notes}</p>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-sm font-medium text-gray-700">Cancelled On:</span>
+                    <p className="text-sm text-gray-900 mt-1">
+                      {order.refundInfo.processedAt ? format(new Date(order.refundInfo.processedAt), 'MMM d, yyyy HH:mm') : 'Unknown'}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Cancellation Request Status Section - Moved to Bottom */}
+          {cancellationRequest && (
+            <div className="mt-8 bg-gradient-to-r from-orange-50 to-red-50 p-3 sm:p-6 rounded-md sm:rounded-lg border border-orange-200">
+              <h4 className="text-lg sm:text-xl font-bold mb-2 sm:mb-4 text-gray-800 flex items-center border-b border-orange-200 pb-1 sm:pb-2">
+                <AlertTriangle className="w-5 h-5 mr-2 text-orange-600" />
+                Cancellation Request Status
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-center">
+                    <span className="text-sm font-medium text-gray-600 mr-2">Status:</span>
+                    <span className={`px-3 py-1 rounded-full text-sm font-medium flex items-center ${
+                      cancellationRequest.status === 'approved' 
+                        ? 'bg-green-100 text-green-800' 
+                        : cancellationRequest.status === 'rejected'
+                        ? 'bg-red-100 text-red-800'
+                        : 'bg-yellow-100 text-yellow-800'
+                    }`}>
+                      {cancellationRequest.status === 'approved' && <CheckCircle className="w-4 h-4 mr-1" />}
+                      {cancellationRequest.status === 'rejected' && <XCircle className="w-4 h-4 mr-1" />}
+                      {cancellationRequest.status === 'pending' && <Clock className="w-4 h-4 mr-1" />}
+                      {cancellationRequest.status.charAt(0).toUpperCase() + cancellationRequest.status.slice(1)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-gray-600">Reason:</span>
+                    <p className="text-sm text-gray-900 capitalize">{cancellationRequest.reason.replace('_', ' ')}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-gray-600">Refund Amount:</span>
+                    <p className="text-sm text-gray-900 font-semibold">{formatCurrency(cancellationRequest.amount)}</p>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <span className="text-sm font-medium text-gray-600">Refund Method:</span>
+                    <p className="text-sm text-gray-900 capitalize">{cancellationRequest.method.replace('_', ' ')}</p>
+                  </div>
+                  {cancellationRequest.notes && (
+                    <div>
+                      <span className="text-sm font-medium text-gray-600">Notes:</span>
+                      <p className="text-sm text-gray-900">{cancellationRequest.notes}</p>
+                    </div>
+                  )}
+                  {cancellationRequest.processedAt && (
+                    <div>
+                      <span className="text-sm font-medium text-gray-600">Processed On:</span>
+                      <p className="text-sm text-gray-900">{format(new Date(cancellationRequest.processedAt), 'MMM d, yyyy HH:mm')}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              {/* Status-specific messages and actions */}
+              {cancellationRequest.status === 'approved' && (
+                <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <div className="flex items-center">
+                    <CheckCircle className="w-5 h-5 text-green-600 mr-2" />
+                    <div>
+                      <p className="text-sm font-medium text-green-800">Cancellation Approved</p>
+                      <p className="text-xs text-green-700">The order has been cancelled and refund will be processed according to the specified method.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {cancellationRequest.status === 'rejected' && (
+                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-center">
+                    <XCircle className="w-5 h-5 text-red-600 mr-2" />
+                    <div>
+                      <p className="text-sm font-medium text-red-800">Cancellation Rejected</p>
+                      <p className="text-xs text-red-700">The cancellation request has been rejected. The order will continue as planned.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {cancellationRequest.status === 'pending' && (
+                <div className="mt-4 space-y-3">
+                  <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <div className="flex items-center mb-3">
+                      <Clock className="w-5 h-5 text-yellow-600 mr-2" />
+                      <div>
+                        <p className="text-sm font-medium text-yellow-800">Cancellation Request Pending</p>
+                        <p className="text-xs text-yellow-700">A brand has requested to cancel this order. Please review and decide.</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Action Buttons for Pending Cancellation Request */}
+                  {onApproveCancelRequest && onRejectCancelRequest && cancellationRequest._id && (
+                    <div className="flex justify-end space-x-3">
+                      <button
+                        onClick={() => onRejectCancelRequest(cancellationRequest._id!)}
+                        disabled={isProcessingCancelRequest}
+                        className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isProcessingCancelRequest ? (
+                          <>
+                            <span className="animate-spin w-4 h-4 mr-2 border-b-2 border-white rounded-full inline-block"></span>
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="w-4 h-4 mr-2" />
+                            Reject Request
+                          </>
+                        )}
+                      </button>
+                      <button
+                        onClick={() => onApproveCancelRequest(cancellationRequest._id!)}
+                        disabled={isProcessingCancelRequest}
+                        className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isProcessingCancelRequest ? (
+                          <>
+                            <span className="animate-spin w-4 h-4 mr-2 border-b-2 border-white rounded-full inline-block"></span>
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle className="w-4 h-4 mr-2" />
+                            Approve Request
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Cancel Reason Modal */}
+      {showCancelReasonModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Cancel Order</h3>
+              <button
+                onClick={handleCancelReasonClose}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            
+            <div className="mb-4">
+              <label htmlFor="cancelReason" className="block text-sm font-medium text-gray-700 mb-2">
+                Why do you want to cancel this order?
+              </label>
+              <textarea
+                id="cancelReason"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Please provide a reason for cancelling this order..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
+                rows={4}
+                maxLength={500}
+              />
+              <div className="text-xs text-gray-500 mt-1">
+                {cancelReason.length}/500 characters
+              </div>
+            </div>
+            
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={handleCancelReasonClose}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-gray-500"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCancelReasonSubmit}
+                disabled={!cancelReason.trim() || cancellingOrder === order?._id}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {cancellingOrder === order?._id ? (
+                  <>
+                    <span className="animate-spin w-4 h-4 mr-2 border-b-2 border-white rounded-full inline-block"></span>
+                    Cancelling...
+                  </>
+                ) : (
+                  'Confirm Cancellation'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 } 

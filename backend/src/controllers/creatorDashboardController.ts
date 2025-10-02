@@ -8,6 +8,7 @@ import Order from '../models/Order';
 import PromotionRevenue from '../models/PromotionRevenue';
 import Message from '../models/Message';
 import Conversation from '../models/Conversation';
+import Review from '../models/Review';
 
 // No need for custom interface - Express.Request is already extended globally
 // Use the standard Request type instead
@@ -38,6 +39,24 @@ export const getDashboardData = asyncHandler(async (req: Request, res: Response,
   }, 0);
   
   console.log(`Real-time total earnings for creator ${creatorId}: ${totalEarnings} from ${completedOrders.length} completed orders`);
+  
+  // Calculate completion rate (projects delivered on time)
+  const allOrders = await Order.find({ creator: creatorId });
+  const onTimeDeliveries = allOrders.filter(order => {
+    if (order.status === 'completed' && order.deliveryDate && order.completedAt) {
+      return order.completedAt <= order.deliveryDate;
+    }
+    return false;
+  });
+  const completionRate = allOrders.length > 0 ? (onTimeDeliveries.length / allOrders.length) * 100 : 0;
+  
+  // Calculate average rating from reviews
+  const reviews = await Review.find({ creatorId });
+  const averageRating = reviews.length > 0 
+    ? reviews.reduce((sum: number, review: any) => sum + review.rating, 0) / reviews.length 
+    : 0;
+  
+  console.log(`Completion rate: ${completionRate.toFixed(1)}%, Average rating: ${averageRating.toFixed(1)}, Reviews count: ${reviews.length}`);
   
   // Get or initialize creator metrics
   let creatorMetrics = await CreatorMetrics.findOne({ creator: creatorId });
@@ -131,6 +150,18 @@ export const getDashboardData = asyncHandler(async (req: Request, res: Response,
       },
       responseRate: {
         value: creatorMetrics.responseRate,
+        change: 0 // Would need historical data to calculate change
+      },
+      completionRate: {
+        value: completionRate,
+        change: 0 // Would need historical data to calculate change
+      },
+      averageRating: {
+        value: averageRating,
+        change: 0 // Would need historical data to calculate change
+      },
+      reviewsCount: {
+        value: reviews.length,
         change: 0 // Would need historical data to calculate change
       }
     },

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { Check, X, Loader2 } from 'lucide-react';
+import { Check, X, Loader2, Search, Filter, Download, Copy, ChevronDown, User, FileText } from 'lucide-react';
 import CancelOrderModal from './CancelOrderModal';
 import BrandExperienceReviewModal from '../modals/BrandExperienceReviewModal';
 import InvoiceModal from '../invoice/InvoiceModal';
@@ -37,6 +37,7 @@ export default function OrdersList({
 }: OrdersListProps) {
   const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [searchTerm, setSearchTerm] = useState<string>('');
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [reviewedOrders, setReviewedOrders] = useState<{ [orderId: string]: boolean }>({});
@@ -46,7 +47,15 @@ export default function OrdersList({
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
 
   const sortedAndFilteredOrders = orders
-    .filter(order => filterStatus === 'all' || order.status === filterStatus)
+    .filter(order => {
+      const matchesStatus = filterStatus === 'all' || order.status === filterStatus;
+      const matchesSearch = searchTerm === '' || 
+        (order.orderID && order.orderID.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (order.service && order.service.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (order.brandId?.brandName && order.brandId.brandName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (order.brandId?.brandUsername && order.brandId.brandUsername.toLowerCase().includes(searchTerm.toLowerCase()));
+      return matchesStatus && matchesSearch;
+    })
     .sort((a, b) => {
       if (sortBy === 'date') {
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
@@ -157,181 +166,312 @@ export default function OrdersList({
     setInvoiceModalOpen(true);
   };
 
+  const handleCopyOrderId = (orderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(orderId);
+    // You could add a toast notification here if you have one
+  };
+
+  const handleExportCSV = () => {
+    // Prepare CSV data
+    const csvData = sortedAndFilteredOrders.map(order => ({
+      'Order ID': order.orderID || 'N/A',
+      'Brand Name': order.brandId?.brandName || 'N/A',
+      'Brand Username': order.brandId?.brandUsername || 'N/A',
+      'Service': order.service || 'N/A',
+      'Order Date': format(new Date(order.createdAt), 'MMM d, yyyy'),
+      'Delivery Date': order.deliveryDate ? format(new Date(order.deliveryDate), 'MMM d, yyyy') : 'N/A',
+      'Amount': order.totalAmount || 0,
+      'Status': order.status.charAt(0).toUpperCase() + order.status.slice(1).replace('_', ' '),
+      'Payment Status': order.paymentStatus || 'pending'
+    }));
+
+    // Convert to CSV format
+    const headers = Object.keys(csvData[0] || {});
+    const csvContent = [
+      headers.join(','),
+      ...csvData.map(row => 
+        headers.map(header => {
+          const value = row[header as keyof typeof row];
+          // Escape commas and quotes in CSV
+          return typeof value === 'string' && (value.includes(',') || value.includes('"')) 
+            ? `"${value.replace(/"/g, '""')}"` 
+            : value;
+        }).join(',')
+      )
+    ].join('\n');
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `orders-export-${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Format currency to Indian Rupee
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+    }).format(amount);
+  };
+
   return (
-    <div className="bg-white rounded-2xl shadow-md border border-gray-100 p-4 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6">
-        <h2 className="text-base md:text-xl font-semibold text-gray-900">{title}</h2>
-        {showAllLink && (
-          <a href="/orders" className="text-blue-600 hover:text-blue-800 text-xs sm:text-sm font-medium">
-            View All
-          </a>
-        )}
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      {/* Header */}
+      <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-6">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-100 rounded-lg">
+              <FileText className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <h1 className="text-lg sm:text-xl font-bold text-gray-900">{title}</h1>
+              <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                {sortedAndFilteredOrders.length} {sortedAndFilteredOrders.length === 1 ? 'order' : 'orders'} found
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+            {/* Search and Filter Row */}
+            <div className="flex flex-row items-center gap-3">
+              {/* Search Bar */}
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                <input
+                  type="text"
+                  placeholder="Search orders..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 bg-white"
+                />
+              </div>
+              
+              {/* Status Filter */}
+              <div className="relative">
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="appearance-none bg-white border border-gray-300 rounded-lg px-4 py-2.5 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200 min-w-[120px]"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
+              </div>
+            </div>
+            
+            {/* Export Button */}
+            <button 
+              onClick={handleExportCSV}
+              className="inline-flex items-center px-4 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Export CSV</span>
+              <span className="sm:hidden">Export</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-2 sm:gap-4 mb-4">
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as 'date' | 'amount')}
-          className="rounded-md border-gray-300 text-xs sm:text-sm"
-        >
-          <option value="date">Sort by Date</option>
-          <option value="amount">Sort by Amount</option>
-        </select>
-
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="rounded-md border-gray-300 text-xs sm:text-sm"
-        >
-          <option value="all">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="in_progress">In Progress</option>
-          <option value="delivered">Delivered</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-      </div>
-
+      {/* Message Display */}
       {orderMessage && (
         <div
-          className={`mb-4 p-4 rounded-md ${
+          className={`mx-3 sm:mx-4 md:mx-6 mt-3 sm:mt-4 p-3 sm:p-4 rounded-md ${
             orderMessage.type === 'success' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'
           }`}
         >
-          {orderMessage.message}
+          <p className="text-sm sm:text-base">{orderMessage.message}</p>
         </div>
       )}
 
-      <div className="space-y-3 sm:space-y-4">
-        {(limit ? sortedAndFilteredOrders.slice(0, limit) : sortedAndFilteredOrders).map((order) => (
-          <div
-            key={order._id}
-            onClick={() => onViewDetails(order)}
-            className="border rounded-xl p-2 sm:p-3 md:p-4 hover:shadow-md transition-shadow cursor-pointer h-full"
-          >
-            <div className="flex justify-between items-start">
-              <div>
-                <h3 className="font-medium text-gray-900 text-sm sm:text-base md:text-lg">{order.orderID} - {order.brandId?.brandName}</h3>
-                <p className="text-xs sm:text-sm text-gray-500">{order.service}</p>
-                {order.promotionType && (
-                  <span className="inline-block bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mt-1">{order.promotionType}</span>
-                )}
-                {order.deliveryDate && (
-                  <p className="text-xs text-gray-500 mt-1">Deliver by: {format(new Date(order.deliveryDate), 'MMM d, yyyy')}</p>
-                )}
-                {order.description && (
-                  <p className="text-xs text-gray-500 mt-1 truncate max-w-xs">Description: {order.description}</p>
-                )}
-              </div>
-              <div className="text-right">
-                <p className="font-semibold text-gray-900 text-sm sm:text-base md:text-lg">${(order.totalAmount || 0).toLocaleString()}</p>
-                <p className="text-[10px] sm:text-xs md:text-sm text-gray-500">{format(new Date(order.createdAt), 'MMM d, yyyy')}</p>
-              </div>
-            </div>
+      {/* Table */}
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
+            <tr>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                ORDER ID
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                BRAND
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                PACKAGE
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                ORDER DATE
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                DELIVERY DATE
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                AMOUNT
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                STATUS
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                PAYMENT STATUS
+              </th>
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                ACTION
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-100">
+            {(limit ? sortedAndFilteredOrders.slice(0, limit) : sortedAndFilteredOrders).map((order) => (
+              <tr key={order._id} className="hover:bg-blue-50 cursor-pointer transition-colors duration-150" onClick={() => onViewDetails(order)}>
+                {/* ORDER ID */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <div className="flex items-center">
+                    <span className="text-xs sm:text-sm font-mono text-gray-900">
+                      {order.orderID && order.orderID.length > 20 ? `${order.orderID.substring(0, 20)}...` : order.orderID || 'N/A'}
+                    </span>
+                    <button
+                      onClick={(e) => handleCopyOrderId(order.orderID || '', e)}
+                      className="ml-1 sm:ml-2 text-gray-400 hover:text-gray-600"
+                    >
+                      <Copy className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                    </button>
+                  </div>
+                </td>
 
-            <div className="mt-3 flex flex-wrap gap-2 items-center">
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>{order.status.replace('_', ' ')}</span>
-              {order.submittedWork && (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getSubmissionStatusColor(order.submittedWork.status)}`}>
-                  {order.submittedWork.status === 'approved' ? 'Submission approved' : order.submittedWork.status === 'rejected' ? 'Submission rejected' : `Submission ${order.submittedWork.status}`}
-                </span>
-              )}
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentStatusColor(order.paymentStatus || 'pending')}`}>{order.paymentStatus || 'pending'}</span>
-            </div>
+                {/* BRAND */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <div className="flex items-center">
+                    <div className="flex-shrink-0 h-6 w-6 sm:h-8 sm:w-8">
+                      {order.brandId?.brandImage ? (
+                        <img 
+                          src={order.brandId.brandImage} 
+                          alt={order.brandId.brandName || 'Brand'} 
+                          className="h-6 w-6 sm:h-8 sm:w-8 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full bg-gray-200 flex items-center justify-center">
+                          <User className="h-3 w-3 sm:h-4 sm:w-4 text-gray-600" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="ml-2 sm:ml-3">
+                      <div className="text-xs sm:text-sm font-medium text-gray-900">
+                        {order.brandId?.brandName || 'Brand'}
+                      </div>
+                      <div className="text-xs sm:text-sm text-gray-500">
+                        @{order.brandId?.brandUsername || 'unknown'}
+                      </div>
+                    </div>
+                  </div>
+                </td>
 
-            {(order.status === 'pending' || order.status === 'in_progress') && (
-              <div className="mt-3 flex flex-col sm:flex-row gap-2 w-full">
-                {order.status === 'pending' && (
-                  <button
-                    onClick={(e) => handleAcceptClick(order, e)}
-                    disabled={acceptingOrder === order._id}
-                    className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-2 sm:py-1 border border-transparent text-xs sm:text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
-                  >
-                    {acceptingOrder === order._id ? (
-                      <>
-                        <Loader2 className="animate-spin w-4 h-4 mr-2" />
-                        Accepting...
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-4 h-4 mr-2" />
-                        Accept
-                      </>
+                {/* PACKAGE */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <div className="text-sm text-gray-900">{order.service}</div>
+                </td>
+
+                {/* ORDER DATE */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <div className="text-sm text-gray-900">{format(new Date(order.createdAt), 'MMM d, yyyy')}</div>
+                </td>
+
+                {/* DELIVERY DATE */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <div className="text-sm text-gray-500">
+                    {order.deliveryDate ? format(new Date(order.deliveryDate), 'MMM d, yyyy') : 'N/A'}
+                  </div>
+                </td>
+
+                {/* AMOUNT */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <div className="text-sm font-medium text-gray-900">{formatCurrency(order.totalAmount || 0)}</div>
+                </td>
+
+                {/* STATUS */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>
+                    {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace('_', ' ')}
+                  </span>
+                </td>
+
+                {/* PAYMENT STATUS */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap">
+                  <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${getPaymentStatusColor(order.paymentStatus || 'pending')}`}>
+                    {order.paymentStatus || 'pending'}
+                  </span>
+                </td>
+
+                {/* ACTION */}
+                <td className="px-4 sm:px-6 py-3 whitespace-nowrap text-sm font-medium">
+                  <div className="flex items-center space-x-2">
+                    <span 
+                      className="text-blue-600 hover:text-blue-800 cursor-pointer transition-colors duration-150"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onViewDetails(order);
+                      }}
+                    >
+                      View Details
+                    </span>
+                    {order.status === 'in_progress' && (
+                      <button
+                        onClick={(e) => handleSubmitWorkClick(order, e)}
+                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-150"
+                      >
+                        Submit Work
+                      </button>
                     )}
-                  </button>
-                )}
-                {order.status === 'in_progress' && !order.submittedWork && (
-                  <button
-                    onClick={(e) => handleSubmitWorkClick(order, e)}
-                    className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-2 sm:py-1 border border-transparent text-xs sm:text-sm font-medium rounded-md text-blue-600 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                  >
-                    Submit Work for Approval
-                  </button>
-                )}
-                {order.submittedWork && order.submittedWork.status === 'rejected' && (
-                  <button
-                    onClick={(e) => handleSubmitWorkClick(order, e)}
-                    className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-2 sm:py-1 border border-transparent text-xs sm:text-sm font-medium rounded-md text-blue-600 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                  >
-                    Resubmit Work
-                  </button>
-                )}
-                <button
-                  onClick={(e) => handleCancelClick(order, e)}
-                  disabled={cancellingOrder === order._id}
-                  className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-2 sm:py-1 border border-transparent text-xs sm:text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-                >
-                  {cancellingOrder === order._id ? (
-                    <>
-                      <Loader2 className="animate-spin w-4 h-4 mr-2" />
-                      Cancelling...
-                    </>
-                  ) : (
-                    <>
-                      <X className="w-4 h-4 mr-2" />
-                      Cancel
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-            {order.submittedWork && order.submittedWork.submittedAt && (
-              <div className="mt-3 text-xs sm:text-sm text-gray-600">
-                <p>Submitted: {format(new Date(order.submittedWork.submittedAt), 'MMM d, yyyy')}</p>
-                {order.submittedWork.status === 'rejected' && order.submittedWork.rejectionReason && (
-                  <p className="text-red-600 mt-1">Rejection reason: {order.submittedWork.rejectionReason}</p>
-                )}
-              </div>
-            )}
-            <div className="mt-3 flex justify-between items-center gap-3">
-              {order.status === 'completed' && !reviewedOrders[order._id] && (
-                <button
-                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 text-xs sm:text-sm font-medium transition-colors"
-                  onClick={e => { e.stopPropagation(); handleOpenReviewModal(order._id); }}
-                >
-                  Rate Brand Experience
-                </button>
-              )}
-              {order.status === 'completed' && (
-                <div className="ml-auto">
-                  <InvoiceButton
-                    onClick={(e) => e && handleInvoiceClick(order, e)}
-                    size="sm"
-                    className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-200"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-
-        {sortedAndFilteredOrders.length === 0 && (
-          <div className="text-center py-8">
-            <p className="text-gray-500">No orders found</p>
-          </div>
-        )}
+                    {order.status === 'delivered' && order.submittedWork?.status === 'pending' && (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                        Pending Review
+                      </span>
+                    )}
+                    {order.status === 'delivered' && order.submittedWork?.status === 'approved' && (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        Approved
+                      </span>
+                    )}
+                    {order.status === 'delivered' && order.submittedWork?.status === 'rejected' && (
+                      <button
+                        onClick={(e) => handleSubmitWorkClick(order, e)}
+                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-150"
+                      >
+                        Resubmit Work
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
+      {/* Empty State */}
+      {sortedAndFilteredOrders.length === 0 && (
+        <div className="text-center py-12">
+          <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+            <FileText className="h-12 w-12 text-gray-400" />
+          </div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
+          <p className="text-gray-500 text-sm">
+            {searchTerm || filterStatus !== 'all' 
+              ? 'Try adjusting your search or filter criteria'
+              : 'Orders will appear here when they are created'
+            }
+          </p>
+        </div>
+      )}
+
+      {/* Modals */}
       {showCancelModal && selectedOrder && (
         <CancelOrderModal
           isOpen={showCancelModal}

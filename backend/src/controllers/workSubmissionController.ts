@@ -113,6 +113,16 @@ export const updateSubmissionStatus = asyncHandler(async (req: Request, res: Res
         date: new Date()
       });
 
+      // Store payment information in order using $set
+      await Order.findByIdAndUpdate(orderDoc._id, {
+        $set: {
+          paymentTransactionId: payment.transactionId,
+          paymentStatus: payment.status,
+          paymentMethod: payment.paymentMethod,
+          paymentDetails: payment.paymentDetails
+        }
+      });
+
       // Credit the creator
       const creator = await User.findById(submission.order.creator) as Document & IUser;
       if (creator) {
@@ -191,7 +201,6 @@ export const getBrandSubmissions = asyncHandler(async (req: Request, res: Respon
       path: 'order',
       select: 'service amount status description orderID'
     })
-    .populate('files')
     .sort('-createdAt');
 
   // Then find submissions through orders
@@ -201,7 +210,6 @@ export const getBrandSubmissions = asyncHandler(async (req: Request, res: Respon
       match: { client: brandId },
       select: 'service amount status description orderID'
     })
-    .populate('files')
     .sort('-createdAt');
 
   // Filter out submissions where the order doesn't match
@@ -213,9 +221,19 @@ export const getBrandSubmissions = asyncHandler(async (req: Request, res: Respon
 
   console.log('Found submissions:', uniqueSubmissions.length);
 
+  // Map file paths to URLs for frontend compatibility
+  const formattedSubmissions = uniqueSubmissions.map((submission: any) => ({
+    ...submission.toObject(),
+    files: submission.files?.map((file: any) => ({
+      ...file,
+      url: file.path, // Map path to url for frontend compatibility
+      fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+    }))
+  }));
+
   res.json({
     success: true,
-    data: uniqueSubmissions
+    data: formattedSubmissions
   });
 });
 
@@ -464,9 +482,58 @@ export const getAllWorkSubmissionsAdmin = asyncHandler(async (req: Request, res:
         { path: 'creator', select: 'fullName email username avatar' }
       ]
     })
-    .populate('files')
     .sort('-createdAt');
-  res.json({ success: true, data: submissions });
+  // Map file paths to URLs for frontend compatibility
+  const formattedSubmissions = submissions.map((submission: any) => ({
+    ...submission.toObject(),
+    files: submission.files?.map((file: any) => ({
+      ...file,
+      url: file.path, // Map path to url for frontend compatibility
+      fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+    }))
+  }));
+
+  res.json({ success: true, data: formattedSubmissions });
+});
+
+export const getWorkSubmissionsByBrandId = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (req.user?.role !== 'admin') {
+    res.status(403).json({ message: 'Access denied.' });
+    return;
+  }
+
+  const { brandId } = req.params;
+  
+  // Find work submissions for this brand through orders
+  // The brand is represented by the 'client' field in the Order model
+  const submissions = await WorkSubmission.find()
+    .populate({
+      path: 'order',
+      select: 'service amount status description orderID client creator',
+      populate: [
+        { path: 'client', select: 'fullName email username avatar' },
+        { path: 'creator', select: 'fullName email username avatar' }
+      ]
+    })
+    .sort('-createdAt');
+
+  // Filter submissions for this specific brand (client in the order)
+  const brandSubmissions = submissions.filter((submission: any) => 
+    submission.order?.client?._id?.toString() === brandId ||
+    submission.order?.client?.toString() === brandId
+  );
+
+  // Map file paths to URLs for frontend compatibility
+  const formattedSubmissions = brandSubmissions.map((submission: any) => ({
+    ...submission.toObject(),
+    files: submission.files?.map((file: any) => ({
+      ...file,
+      url: file.path, // Map path to url for frontend compatibility
+      fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+    }))
+  }));
+
+  res.json({ success: true, data: formattedSubmissions });
 }); 
 
 export const getWorkSubmissionById = asyncHandler(async (req: Request, res: Response): Promise<void> => {
@@ -479,11 +546,21 @@ export const getWorkSubmissionById = asyncHandler(async (req: Request, res: Resp
         { path: 'client', select: 'fullName email username avatar' },
         { path: 'creator', select: 'fullName email username avatar' }
       ]
-    })
-    .populate('files');
+    });
   if (!submission) {
     res.status(404).json({ message: 'Work submission not found.' });
     return;
   }
-  res.json({ success: true, data: submission });
+  
+  // Map file paths to URLs for frontend compatibility
+  const formattedSubmission = {
+    ...submission.toObject(),
+    files: submission.files?.map((file: any) => ({
+      ...file,
+      url: file.path, // Map path to url for frontend compatibility
+      fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+    }))
+  };
+  
+  res.json({ success: true, data: formattedSubmission });
 }); 

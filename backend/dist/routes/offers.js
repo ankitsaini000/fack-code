@@ -13,6 +13,10 @@ router.post('/', auth_1.protect, offerController_1.createOffer);
 router.get('/conversation/:conversationId', auth_1.protect, offerController_1.getOffersByConversation);
 // Get user's offers (sent and received)
 router.get('/user', auth_1.protect, offerController_1.getUserOffers);
+// Admin: Get all offers for a specific creator
+router.get('/admin/creator/:creatorId', auth_1.protect, offerController_1.getCreatorOffers);
+// Admin: Get all offers for a specific brand
+router.get('/admin/brand/:brandId', auth_1.protect, offerController_1.getBrandOffers);
 // Get a specific offer by ID
 router.get('/:offerId', auth_1.protect, offerController_1.getOfferById);
 // Accept an offer

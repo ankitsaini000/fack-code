@@ -385,6 +385,31 @@ body {
   .scrollbar-hide::-webkit-scrollbar {
     display: none;  /* Chrome, Safari and Opera */
   }
+
+  /* Theme-colored scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: #f8fafc;
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: #a855f7; /* purple-500 */
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9333ea; /* purple-600 */
+  }
+  
+  /* Firefox scrollbar styling */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #a855f7 #f8fafc;
+  }
   
   /* Prevent horizontal overflow */
   .no-horizontal-scroll {
@@ -582,6 +607,11 @@ body {
   /* Hide bottom bar on creator-setup routes */
   .creator-setup-hide-bottombar:has(+ :where(main, div) .onboarding-progress) {
     display: none;
+  }
+
+  /* Hide bottom bar when order detail modal is open */
+  .order-detail-modal-open nav[class*="fixed bottom-0"] {
+    display: none !important;
   }
 
 

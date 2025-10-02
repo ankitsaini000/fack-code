@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from 'next/navigation';
 
@@ -28,130 +28,202 @@ const sidebarLinks = [
   { label: "Settings", icon: "⚙️", support: true },
 ];
 
-export default function Sidebar() {
+interface SidebarProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+}
+
+export default function Sidebar({ isOpen = true, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const [userInfo, setUserInfo] = useState({
+    name: 'Sam Wheeler',
+    email: 'samwheeler@example.com',
+    avatar: 'S'
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchUserInfo = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          // Try to get user info from localStorage as fallback
+          const savedUser = localStorage.getItem('userInfo');
+          if (savedUser) {
+            const userData = JSON.parse(savedUser);
+            setUserInfo({
+              name: userData.name || 'User',
+              email: userData.email || 'user@example.com',
+              avatar: (userData.name || 'U').charAt(0).toUpperCase()
+            });
+          }
+          setLoading(false);
+          return;
+        }
+
+        // Try to fetch user info from the backend
+        const response = await fetch('http://localhost:5001/api/users/me', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (response.ok) {
+          const userData = await response.json();
+          console.log('User data from backend:', userData);
+          
+          if (userData.success && userData.data) {
+            const user = userData.data;
+            const userInfo = {
+              name: user.name || user.fullName || 'User',
+              email: user.email || 'user@example.com',
+              avatar: (user.name || user.fullName || 'U').charAt(0).toUpperCase()
+            };
+            
+            setUserInfo(userInfo);
+            
+            // Save to localStorage for future use
+            localStorage.setItem('userInfo', JSON.stringify(userInfo));
+          }
+        } else {
+          console.log('Failed to fetch user info from backend, trying localStorage');
+          // Try localStorage as fallback
+          const savedUser = localStorage.getItem('userInfo');
+          if (savedUser) {
+            const userData = JSON.parse(savedUser);
+            setUserInfo({
+              name: userData.name || 'User',
+              email: userData.email || 'user@example.com',
+              avatar: (userData.name || 'U').charAt(0).toUpperCase()
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching user info:', error);
+        console.log('Using localStorage or default user info');
+        
+        // Try localStorage as fallback
+        const savedUser = localStorage.getItem('userInfo');
+        if (savedUser) {
+          const userData = JSON.parse(savedUser);
+          setUserInfo({
+            name: userData.name || 'User',
+            email: userData.email || 'user@example.com',
+            avatar: (userData.name || 'U').charAt(0).toUpperCase()
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserInfo();
+  }, []);
+  
   return (
-    <aside style={{
-      width: 260,
-      background: 'linear-gradient(135deg, #f0f4ff 60%, #e0e7ef 100%)',
-      borderRight: '1.5px solid #e0e7ef',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'space-between',
-      padding: 28,
-      boxShadow: '4px 0 24px rgba(37,99,235,0.06)',
-      minHeight: '100vh',
-      position: 'sticky',
-      top: 0,
-      zIndex: 10,
-    }}>
-      <div>
+    <aside className={`sidebar ${isOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+      <div className="sidebar-content">
+        {/* Mobile Close Button */}
+        <button 
+          className="mobile-close-btn"
+          onClick={onClose}
+          aria-label="Close sidebar"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+
         {/* Logo */}
-        <div style={{ fontWeight: 800, fontSize: 30, letterSpacing: 2, color: '#2563eb', marginBottom: 38, textShadow: '0 2px 8px #2563eb22', textAlign: 'center' }}>Influencer</div>
+        <div className="sidebar-logo">Influencer</div>
+        
         {/* Nav */}
-        <nav>
+        <nav className="sidebar-nav">
           {sidebarLinks.filter(l => !l.support).map(link => {
             const isActive = link.route && pathname.startsWith(link.route);
             return link.route ? (
-              <Link href={link.route} key={link.label} style={{ textDecoration: 'none' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 14,
-                    padding: '13px 0 13px 18px',
-                    fontWeight: 600,
-                    fontSize: 18,
-                    color: isActive ? '#fff' : '#222',
-                    background: isActive ? 'linear-gradient(90deg, #2563eb 60%, #60a5fa 100%)' : 'transparent',
-                    borderRadius: 12,
-                    marginBottom: 6,
-                    boxShadow: isActive ? '0 2px 12px #2563eb22' : undefined,
-                    cursor: 'pointer',
-                    transition: 'background 0.18s, color 0.18s, box-shadow 0.18s',
-                    borderLeft: isActive ? '4px solid #2563eb' : '4px solid transparent',
-                    position: 'relative',
-                  }}
-                  onMouseOver={e => {
-                    (e.currentTarget as HTMLDivElement).style.background = isActive ? 'linear-gradient(90deg, #2563eb 60%, #60a5fa 100%)' : '#f1f5f9';
-                    (e.currentTarget as HTMLDivElement).style.color = isActive ? '#fff' : '#2563eb';
-                  }}
-                  onMouseOut={e => {
-                    (e.currentTarget as HTMLDivElement).style.background = isActive ? 'linear-gradient(90deg, #2563eb 60%, #60a5fa 100%)' : 'transparent';
-                    (e.currentTarget as HTMLDivElement).style.color = isActive ? '#fff' : '#222';
-                  }}
-                >
-                  <span style={{ fontSize: 22 }}>{link.icon}</span> {link.label}
+              <Link href={link.route} key={link.label} className="nav-link">
+                <div className={`nav-item ${isActive ? 'nav-item-active' : ''}`}>
+                  <span className="nav-icon">{link.icon}</span> 
+                  <span className="nav-label">{link.label}</span>
                 </div>
               </Link>
             ) : (
-              <div
-                key={link.label}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '13px 0 13px 18px',
-                  fontWeight: 600,
-                  fontSize: 18,
-                  color: '#222',
-                  background: 'transparent',
-                  borderRadius: 12,
-                  marginBottom: 6,
-                  cursor: 'pointer',
-                  transition: 'background 0.18s, color 0.18s',
-                }}
-                onMouseOver={e => {
-                  (e.currentTarget as HTMLDivElement).style.background = '#f1f5f9';
-                  (e.currentTarget as HTMLDivElement).style.color = '#2563eb';
-                }}
-                onMouseOut={e => {
-                  (e.currentTarget as HTMLDivElement).style.background = 'transparent';
-                  (e.currentTarget as HTMLDivElement).style.color = '#222';
-                }}
-              >
-                <span style={{ fontSize: 22 }}>{link.icon}</span> {link.label}
+              <div key={link.label} className="nav-item nav-item-disabled">
+                <span className="nav-icon">{link.icon}</span> 
+                <span className="nav-label">{link.label}</span>
               </div>
             );
           })}
         </nav>
-        <div style={{ margin: '38px 0 0 0', borderTop: '1.5px solid #e0e7ef', paddingTop: 18 }}>
-          <div style={{ fontSize: 14, color: '#8b98a9', marginBottom: 10, fontWeight: 600 }}>Support</div>
+        
+        <div className="sidebar-support">
+          <div className="support-title">Support</div>
           {sidebarLinks.filter(l => l.support).map(link => (
-            <div
-              key={link.label}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 13,
-                padding: '11px 0 11px 18px',
-                fontWeight: 600,
-                fontSize: 17,
-                color: '#444',
-                borderRadius: 9,
-                marginBottom: 2,
-                cursor: 'pointer',
-                transition: 'background 0.18s, color 0.18s',
-              }}
-              onMouseOver={e => {
-                (e.currentTarget as HTMLDivElement).style.background = '#f1f5f9';
-              }}
-              onMouseOut={e => {
-                (e.currentTarget as HTMLDivElement).style.background = 'transparent';
-              }}
-            >
-              <span style={{ fontSize: 19 }}>{link.icon}</span> {link.label}
+            <div key={link.label} className="support-item">
+              <span className="support-icon">{link.icon}</span> 
+              <span className="support-label">{link.label}</span>
             </div>
           ))}
         </div>
       </div>
+      
       {/* User info */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 13, marginTop: 38, background: 'rgba(255,255,255,0.7)', borderRadius: 12, padding: 10, boxShadow: '0 2px 12px #2563eb11', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-          <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'linear-gradient(135deg, #dbeafe 60%, #f1f5f9 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 22, color: '#2563eb', boxShadow: '0 2px 8px #2563eb11' }}>S</div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 16, color: '#18181b' }}>Sam Wheeler</div>
-            <div style={{ fontSize: 13, color: '#8b98a9', fontWeight: 500 }}>samwheeler@example.com</div>
+      <div className="sidebar-user">
+        <div className="user-info" style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          padding: '12px',
+          background: '#f8fafc',
+          borderRadius: '8px',
+          border: '1px solid #e5e7eb'
+        }}>
+          <div className="user-avatar" style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '16px',
+            fontWeight: '600',
+            flexShrink: 0
+          }}>
+            {userInfo.avatar}
+          </div>
+          <div className="user-details" style={{
+            flex: 1,
+            minWidth: 0
+          }}>
+            <div className="user-name" style={{
+              fontSize: '14px',
+              fontWeight: '600',
+              color: '#111827',
+              marginBottom: '2px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}>
+              {userInfo.name}
+            </div>
+            <div className="user-email" style={{
+              fontSize: '11px',
+              color: '#6b7280',
+              fontWeight: '400',
+              lineHeight: '1.3',
+              wordBreak: 'break-all',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: '150px'
+            }}>
+              {userInfo.email}
+            </div>
           </div>
         </div>
         <button
@@ -159,9 +231,28 @@ export default function Sidebar() {
             localStorage.clear();
             window.location.href = '/login';
           }}
-          style={{ marginTop: 18, background: '#e00', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 28px', fontWeight: 700, fontSize: 16, cursor: 'pointer', boxShadow: '0 2px 8px #e00a' }}
+          className="logout-btn"
+          style={{
+            background: '#ef4444',
+            color: '#ffffff',
+            border: 'none',
+            borderRadius: '6px',
+            padding: '8px 16px',
+            fontSize: '12px',
+            fontWeight: '600',
+            cursor: 'pointer',
+            transition: 'background 0.2s',
+            width: '100%',
+            marginTop: '8px'
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.background = '#dc2626';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.background = '#ef4444';
+          }}
         >
-          Logout
+          {loading ? 'Loading...' : 'Logout'}
         </button>
       </div>
     </aside>

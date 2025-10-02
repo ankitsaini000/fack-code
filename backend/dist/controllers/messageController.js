@@ -189,7 +189,7 @@ exports.getConversationMessages = (0, express_async_handler_1.default)(async (re
         conversation: conversationId
     })
         .sort({ sentAt: 1 })
-        .populate('sender', 'fullName avatar');
+        .populate('sender', 'fullName avatar username email');
     res.json(messages);
 });
 // @desc    Mark messages as read
@@ -334,8 +334,8 @@ const getMessages = async (req, res) => {
             .sort({ sentAt: -1 })
             .skip(skip)
             .limit(limit)
-            .populate('sender', 'fullName avatar')
-            .populate('receiver', 'fullName avatar');
+            .populate('sender', 'fullName avatar username email')
+            .populate('receiver', 'fullName avatar username email');
         // Mark messages as read
         await Message_1.default.updateMany({
             conversation: conversationId,
@@ -377,7 +377,7 @@ const createConversation = async (req, res) => {
             unreadCounts: new Map([[participantId, 0]])
         });
         await conversation.save();
-        await conversation.populate('participants', 'fullName avatar');
+        await conversation.populate('participants', 'fullName avatar username');
         res.json(conversation);
     }
     catch (error) {

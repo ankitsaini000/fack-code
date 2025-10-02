@@ -2,7 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface INotification extends Document {
   user: mongoose.Types.ObjectId;
-  type: 'message' | 'like' | 'order' | 'promotion' | 'quote_request' | 'quote_accepted' | 'quote_rejected';
+  type: 'message' | 'like' | 'order' | 'promotion' | 'quote_request' | 'quote_accepted' | 'quote_rejected' | 'cancel_request';
   message: string;
   fromUser?: mongoose.Types.ObjectId;
   conversationId?: mongoose.Types.ObjectId;
@@ -20,7 +20,7 @@ const notificationSchema = new Schema<INotification>({
   },
   type: {
     type: String,
-    enum: ['message', 'like', 'order', 'promotion', 'quote_request', 'quote_accepted', 'quote_rejected'],
+    enum: ['message', 'like', 'order', 'promotion', 'quote_request', 'quote_accepted', 'quote_rejected', 'cancel_request'],
     required: true,
     default: 'message'
   },

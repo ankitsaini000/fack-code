@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.checkAndUpdatePromotionStatuses = exports.publishPromotion = exports.getBrandPromotions = exports.deletePromotion = exports.updatePromotion = exports.getPromotionById = exports.getPromotions = exports.createPromotion = void 0;
+exports.checkAndUpdatePromotionStatuses = exports.publishPromotion = exports.stopPromotion = exports.getPromotionsByBrandId = exports.getBrandPromotions = exports.deletePromotion = exports.updatePromotion = exports.getPromotionById = exports.getPromotions = exports.createPromotion = void 0;
 const express_async_handler_1 = __importDefault(require("express-async-handler"));
 const mongoose_1 = __importDefault(require("mongoose"));
 const Promotion_1 = __importDefault(require("../models/Promotion"));
@@ -303,6 +303,86 @@ exports.getBrandPromotions = (0, express_async_handler_1.default)(async (req, re
     }
     catch (error) {
         console.error('Error getting brand promotions:', error);
+        res.status(500);
+        throw new Error('Server error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+    }
+});
+/**
+ * @desc    Get promotions by brand ID (Admin only)
+ * @route   GET /api/promotions/admin/brand/:brandId
+ * @access  Private (admin only)
+ */
+exports.getPromotionsByBrandId = (0, express_async_handler_1.default)(async (req, res) => {
+    try {
+        const { brandId } = req.params;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const skip = (page - 1) * limit;
+        // Optional status filter
+        const filter = { brandId };
+        if (req.query.status) {
+            filter.status = req.query.status;
+        }
+        // Count total documents for pagination
+        const total = await Promotion_1.default.countDocuments(filter);
+        // Get promotions with brand details
+        const promotions = await Promotion_1.default.find(filter)
+            .populate('brandId', 'fullName username avatar email')
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+        res.status(200).json({
+            success: true,
+            data: promotions,
+            pagination: {
+                page,
+                limit,
+                total,
+                pages: Math.ceil(total / limit)
+            }
+        });
+    }
+    catch (error) {
+        console.error('Error getting promotions by brand ID:', error);
+        res.status(500);
+        throw new Error('Server error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+    }
+});
+/**
+ * @desc    Stop a promotion (change status to closed) - Admin only
+ * @route   PUT /api/promotions/admin/:id/stop
+ * @access  Private (admin only)
+ */
+exports.stopPromotion = (0, express_async_handler_1.default)(async (req, res) => {
+    try {
+        const promotionId = req.params.id;
+        // Validate MongoDB ID format
+        if (!mongoose_1.default.isValidObjectId(promotionId)) {
+            res.status(400);
+            throw new Error('Invalid promotion ID format');
+        }
+        // Find the promotion
+        const promotion = await Promotion_1.default.findById(promotionId);
+        if (!promotion) {
+            res.status(404);
+            throw new Error('Promotion not found');
+        }
+        // Check if promotion is already closed
+        if (promotion.status === 'closed') {
+            res.status(400);
+            throw new Error('Promotion is already closed');
+        }
+        // Update promotion status to closed
+        promotion.status = 'closed';
+        await promotion.save();
+        res.status(200).json({
+            success: true,
+            message: 'Promotion stopped successfully',
+            promotion
+        });
+    }
+    catch (error) {
+        console.error('Error stopping promotion:', error);
         res.status(500);
         throw new Error('Server error: ' + (error instanceof Error ? error.message : 'Unknown error'));
     }

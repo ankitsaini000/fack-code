@@ -16,7 +16,10 @@ import {
   verifyBrandVerificationPayment,
   verifyEmailCode,
   verifyPhoneCode,
-  getBrandVerificationByUserId
+  getBrandVerificationByUserId,
+  verifyDocument,
+  verifyAllDocuments,
+  rejectAllDocuments
 } from '../controllers/brandVerificationController';
 import { protect, admin } from '../middleware/auth';
 import multer from 'multer';
@@ -71,5 +74,10 @@ router.get('/:userId', protect, getBrandVerificationByUserId);
 router.get('/admin/all', protect, admin, getAllBrandVerifications);
 router.get('/admin/:id', protect, admin, getBrandVerificationById);
 router.put('/admin/:id/status', protect, admin, updateVerificationStatus);
+
+// Admin verification routes
+router.put('/admin/:userId/verify', protect, admin, verifyDocument);
+router.put('/admin/:userId/verify-all', protect, admin, verifyAllDocuments);
+router.put('/admin/:userId/reject-all', protect, admin, rejectAllDocuments);
 
 export default router; 

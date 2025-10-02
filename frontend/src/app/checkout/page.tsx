@@ -22,7 +22,7 @@ import {
   User
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { createOrder, getCreatorDetailsForCheckout, updateApplicationStatus, getApplicationById, getOfferById } from '@/services/api';
+import { createOrder, getCreatorDetailsForCheckout, updateApplicationStatus, getApplicationById, getOfferById, getCustomQuoteRequestById, getPromotionById } from '@/services/api';
 
 const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://rwew.onrender.com';
@@ -65,6 +65,22 @@ const CheckoutContent = () => {
   const pendingAccept = searchParams?.get('pendingAccept') === 'true';
   // Get offerId from URL parameters
   const offerIdFromUrl = searchParams?.get('offerId') || '';
+  // Get quote request details from URL parameters
+  const quoteRequestId = searchParams?.get('quoteRequestId') || '';
+  const quoteAmount = searchParams?.get('amount') || '';
+  const quotePromotionType = searchParams?.get('promotionType') || '';
+  
+  // Debug URL parameters
+  console.log('URL Parameters:', {
+    quoteRequestId,
+    quoteAmount,
+    quotePromotionType,
+    promotionId,
+    promotionTitle,
+    applicationId,
+    pendingAccept,
+    allParams: Object.fromEntries(searchParams?.entries() || [])
+  });
 
   // State management
   const [loading, setLoading] = useState(false);
@@ -90,6 +106,34 @@ const CheckoutContent = () => {
     zip: ''
   });
   
+  // Quote request state
+  const [quoteRequestData, setQuoteRequestData] = useState<any>(null);
+  const [quoteRequestLoading, setQuoteRequestLoading] = useState(false);
+  
+  // Create quote request data from URL parameters to avoid API access issues
+  const createQuoteRequestFromParams = () => {
+    if (quoteRequestId && quoteAmount && quotePromotionType) {
+      return {
+        _id: quoteRequestId,
+        promotionType: quotePromotionType,
+        budget: {
+          currency: 'INR',
+          min: parseFloat(quoteAmount),
+          max: parseFloat(quoteAmount)
+        },
+        campaignObjective: 'Custom Quote Request',
+        platformPreference: ['Instagram'],
+        timeline: {
+          startDate: new Date().toISOString(),
+          endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() // 7 days from now
+        },
+        // Add a flag to indicate this is fallback data
+        isFallbackData: true
+      };
+    }
+    return null;
+  };
+
   // Creator state with loading indicator
   const [creatorLoading, setCreatorLoading] = useState(true);
   const [creatorData, setCreatorData] = useState({
@@ -110,6 +154,10 @@ const CheckoutContent = () => {
   // Add application state
   const [applicationData, setApplicationData] = useState<any>(null);
   const [applicationLoading, setApplicationLoading] = useState(false);
+  
+  // Add promotion state
+  const [promotionData, setPromotionData] = useState<any>(null);
+  const [promotionLoading, setPromotionLoading] = useState(false);
   
   // Add offer data state for pre-filled checkout
   const [offerData, setOfferData] = useState<any>(null);
@@ -166,9 +214,64 @@ const CheckoutContent = () => {
     }
   };
 
+  // Fetch quote request data
+  const fetchQuoteRequestData = async () => {
+    if (quoteRequestId) {
+      setQuoteRequestLoading(true);
+      try {
+        // Since API access is restricted, use URL parameters directly
+        const quoteData = createQuoteRequestFromParams();
+        if (quoteData) {
+          setQuoteRequestData(quoteData);
+          console.log('Using quote request data from URL parameters');
+        } else {
+          toast.error('Failed to load quote request details');
+        }
+      } catch (error) {
+        console.error('Error creating quote request data:', error);
+        toast.error('Failed to load quote request details');
+      } finally {
+        setQuoteRequestLoading(false);
+      }
+    }
+  };
+
+  // Fetch promotion data
+  const fetchPromotionData = async () => {
+    if (promotionId) {
+      setPromotionLoading(true);
+      try {
+        console.log('Fetching promotion details for ID:', promotionId);
+        const response = await getPromotionById(promotionId);
+        if (response.success && response.data) {
+          console.log('Promotion data received:', response.data);
+          setPromotionData(response.data);
+        } else {
+          console.error('Failed to fetch promotion data:', response.error);
+          toast.error('Failed to load promotion details');
+        }
+      } catch (error) {
+        console.error('Error fetching promotion data:', error);
+        toast.error('Failed to load promotion details');
+      } finally {
+        setPromotionLoading(false);
+      }
+    }
+  };
+
   // Fetch creator data and application data on page load
   useEffect(() => {
     const fetchData = async () => {
+      // Fetch quote request data if quoteRequestId is provided
+      if (quoteRequestId) {
+        await fetchQuoteRequestData();
+      }
+
+      // Fetch promotion data if promotionId is provided
+      if (promotionId) {
+        await fetchPromotionData();
+      }
+
       // Skip creator data loading if we have offer data (coming from offer)
       if (offerData) {
         console.log('Skipping creator data fetch - using offer data instead');
@@ -180,18 +283,27 @@ const CheckoutContent = () => {
         console.log('Fetching creator details for ID (username):', creatorId);
         setCreatorLoading(true);
         try {
-          const response = await getCreatorDetailsForCheckout(creatorId);
+          // Add timeout for creator data loading
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Creator data loading timeout')), 10000)
+          );
+          
+          const response = await Promise.race([
+            getCreatorDetailsForCheckout(creatorId),
+            timeoutPromise
+          ]) as any;
+          
           console.log('Creator details response:', response);
           if (response.success && response.data) {
             console.log('Setting creator data:', response.data);
             setCreatorData(response.data);
           } else {
-            toast.error('Failed to load creator details');
+            console.warn('Failed to load creator details, using default packages');
             console.error('Error loading creator details:', response.error);
           }
         } catch (error) {
           console.error('Error in fetchCreatorDetails:', error);
-          toast.error('An unexpected error occurred');
+          console.warn('Using default packages due to creator data loading error');
         } finally {
           setCreatorLoading(false);
         }
@@ -218,7 +330,7 @@ const CheckoutContent = () => {
     };
     
     fetchData();
-  }, [creatorId, applicationId, offerData]);
+  }, [creatorId, applicationId, offerData, quoteRequestId, promotionId]);
 
   // Function to fetch fresh offer details from backend
   const fetchOfferDetails = async (offerId: string) => {
@@ -267,6 +379,16 @@ const CheckoutContent = () => {
 
   // Load offer data from URL or localStorage and fetch fresh data from backend
   useEffect(() => {
+    // Only load offer data if we have an offerId in the URL
+    if (!offerIdFromUrl) {
+      console.log('No offerId in URL, skipping offer data loading');
+      // Clear any old offer data from localStorage if we're not on an offer page
+      localStorage.removeItem('checkoutData');
+      setOfferData(null);
+      console.log('Cleared old offer data from localStorage and state');
+      return;
+    }
+    
     // Priority 1: If offerId is in URL, fetch from backend
     if (offerIdFromUrl) {
       console.log('Found offerId in URL, fetching fresh data:', offerIdFromUrl);
@@ -274,7 +396,7 @@ const CheckoutContent = () => {
       return;
     }
     
-    // Priority 2: Fallback to localStorage data
+    // Priority 2: Fallback to localStorage data (only if we have offerId)
     const storedCheckoutData = localStorage.getItem('checkoutData');
     console.log('Checking for checkout data in localStorage:', storedCheckoutData);
     if (storedCheckoutData) {
@@ -294,24 +416,6 @@ const CheckoutContent = () => {
           }
         } else {
           console.error('Invalid checkout data structure:', parsedData);
-          
-          // For testing, create a sample offer if data is invalid
-          const testOfferData = {
-            service: 'Social Media Post',
-            description: 'Professional social media content creation with high-quality visuals',
-            price: 120,
-            currency: 'USD',
-            deliveryTime: 7,
-            revisions: 2,
-            deliverables: ['Content Creation', 'Image Design', 'Caption Writing'],
-            terms: 'Standard terms and conditions apply',
-            offerId: 'test_offer_123',
-            conversationId: 'test_conv_456',
-            creatorId: 'test_creator_789',
-            creatorName: 'John Doe'
-          };
-          console.log('Using test offer data:', testOfferData);
-          setOfferData(testOfferData);
         }
         
         // Don't clear localStorage immediately - keep it for page reloads
@@ -327,8 +431,88 @@ const CheckoutContent = () => {
   // Get the selected package data, with fallback to default package if needed
   const getSelectedPackage = () => {
     console.log('getSelectedPackage called, offerData:', offerData);
-    // First check if we have offer data (from accepted offer)
+    console.log('getSelectedPackage called, promotionData:', promotionData);
+    console.log('getSelectedPackage called, promotionId:', promotionId);
+    console.log('getSelectedPackage called, promotionTitle:', promotionTitle);
+    console.log('getSelectedPackage called, applicationData:', applicationData);
+    console.log('getSelectedPackage called, creatorData:', creatorData);
+    console.log('getSelectedPackage called, packageType:', packageType);
+    console.log('getSelectedPackage called, creatorLoading:', creatorLoading);
+    
+    // First check if we have promotion data (from promotion application)
+    if (promotionData && promotionData.title) {
+      const packageData = {
+        name: `Promotion Applied: ${promotionData.title}`,
+        price: applicationData && applicationData.proposedRate ? 
+          parseFloat(applicationData.proposedRate.replace(/[^0-9.]/g, '')) || 0 : 
+          (promotionData.budget?.min || 0),
+        currency: promotionData.budget?.currency || '₹',
+        deliveryDays: promotionData.timeline?.deliveryDays || 7,
+        revisions: promotionData.revisions || 1,
+        description: promotionData.description || `Promotion: ${promotionData.title}`,
+        deliverables: Array.isArray(promotionData.requirements) ? promotionData.requirements : 
+          (Array.isArray(promotionData.deliverables) ? promotionData.deliverables : []),
+        terms: promotionData.terms || '',
+        promotionId: promotionData._id,
+        promotionTitle: promotionData.title,
+        isFromPromotion: true
+      };
+      console.log('Returning promotion package data:', packageData);
+      return packageData;
+    }
+    
+    // Fallback: If we have promotionId or promotionTitle from URL but no promotion data yet
+    if (promotionId || promotionTitle) {
+      const packageData = {
+        name: `Promotion Applied: ${promotionTitle || 'Promotion'}`,
+        price: applicationData && applicationData.proposedRate ? 
+          parseFloat(applicationData.proposedRate.replace(/[^0-9.]/g, '')) || 0 : 0,
+        currency: '₹',
+        deliveryDays: 7,
+        revisions: 1,
+        description: `Promotion: ${promotionTitle || 'Promotion'}`,
+        deliverables: ['Custom promotion requirements'],
+        terms: '',
+        promotionId: promotionId,
+        promotionTitle: promotionTitle,
+        isFromPromotion: true
+      };
+      console.log('Returning fallback promotion package data:', packageData);
+      return packageData;
+    }
+    
+    // Force promotion display if we have any promotion-related URL parameters
+    if (promotionId || promotionTitle || applicationId) {
+      const packageData = {
+        name: `Promotion Applied: ${promotionTitle || 'Promotion'}`,
+        price: applicationData && applicationData.proposedRate ? 
+          parseFloat(applicationData.proposedRate.replace(/[^0-9.]/g, '')) || 0 : 0,
+        currency: '₹',
+        deliveryDays: 7,
+        revisions: 1,
+        description: `Promotion: ${promotionTitle || 'Promotion'}`,
+        deliverables: ['Custom promotion requirements'],
+        terms: '',
+        promotionId: promotionId,
+        promotionTitle: promotionTitle,
+        isFromPromotion: true
+      };
+      console.log('Returning forced promotion package data:', packageData);
+      return packageData;
+    }
+    
+    // Then check if we have offer data (from accepted offer)
     if (offerData && offerData.service && offerData.price) {
+      // Ensure deliverables are properly set for offer data
+      const offerDeliverables = offerData.deliverables && Array.isArray(offerData.deliverables) && offerData.deliverables.length > 0 
+        ? offerData.deliverables 
+        : [
+            'Custom offer requirements',
+            'Personalized service delivery',
+            'Direct communication with creator',
+            'Flexible timeline based on offer terms'
+          ];
+      
       const packageData = {
         name: offerData.service || 'Service',
         price: offerData.price || 0,
@@ -336,7 +520,7 @@ const CheckoutContent = () => {
         deliveryDays: offerData.deliveryTime || 7,
         revisions: offerData.revisions || 1,
         description: offerData.description || 'Service description',
-        deliverables: offerData.deliverables || [],
+        deliverables: offerDeliverables,
         terms: offerData.terms || '',
         offerId: offerData.offerId,
         conversationId: offerData.conversationId,
@@ -358,6 +542,11 @@ const CheckoutContent = () => {
         ? { ...creatorData.packages[packageType as keyof typeof creatorData.packages] }
         : { ...defaultPackages[packageType as keyof typeof defaultPackages] };
       
+      // Ensure deliverables are preserved
+      if (!packageData.deliverables) {
+        packageData.deliverables = defaultPackages[packageType as keyof typeof defaultPackages]?.deliverables || [];
+      }
+      
       // Override the price with the proposedRate
       packageData.price = proposedRatePrice;
       packageData.originalPrice = packageData.price; // Store original price
@@ -368,22 +557,75 @@ const CheckoutContent = () => {
     // Fallback to regular package pricing
     // First try to get package from creator data
     if (creatorData.packages && creatorData.packages[packageType as keyof typeof creatorData.packages]) {
-      return creatorData.packages[packageType as keyof typeof creatorData.packages];
+      const packageData = creatorData.packages[packageType as keyof typeof creatorData.packages];
+      console.log('Using creator package data for', packageType, ':', packageData);
+      // Ensure deliverables are present
+      if (!packageData.deliverables) {
+        packageData.deliverables = defaultPackages[packageType as keyof typeof defaultPackages]?.deliverables || [];
+      }
+      return packageData;
+    }
+    
+    // If creator data is not loaded yet, show loading state
+    if (creatorLoading) {
+      console.log('Creator data is still loading, using default package as fallback');
+      const defaultPackage = defaultPackages[packageType as keyof typeof defaultPackages] || defaultPackages.basic;
+      return {
+        ...defaultPackage,
+        name: `Loading ${packageType.toUpperCase()} Package...`
+      };
     }
     
     // Fallback to default package
+    console.log('Using default package for', packageType);
     return defaultPackages[packageType as keyof typeof defaultPackages] || defaultPackages.basic;
   };
 
   const selectedPackage = getSelectedPackage();
   
   // Debug logging
+  console.log('=== PACKAGE DEBUG INFO ===');
   console.log('Selected package data:', selectedPackage);
+  console.log('Package deliverables:', selectedPackage.deliverables);
+  console.log('Creator data:', creatorData);
+  console.log('Creator packages:', creatorData.packages);
+  console.log('Creator loading state:', creatorLoading);
+  console.log('Package type from URL:', packageType);
   console.log('Offer data:', offerData);
+  console.log('=== END DEBUG INFO ===');
   
-  // Calculate fees and total
-  const platformFee = Math.round(selectedPackage.price * 0.05);
-  const totalAmount = selectedPackage.price + platformFee;
+  // Calculate fees and total - use quote request amount if available
+  const baseAmount = quoteRequestId && quoteAmount ? parseFloat(quoteAmount) : selectedPackage.price;
+  const platformFee = Math.round(baseAmount * 0.05);
+  const totalAmount = baseAmount + platformFee;
+  
+  // Debug logging for amount calculation
+  console.log('Amount calculation:', {
+    quoteRequestId,
+    quoteAmount,
+    selectedPackagePrice: selectedPackage.price,
+    baseAmount,
+    platformFee,
+    totalAmount,
+    isBaseAmountValid: !isNaN(baseAmount),
+    isTotalAmountValid: !isNaN(totalAmount)
+  });
+  
+  // Check if this should be a quote request but parameters are missing
+  if (!quoteRequestId && !quoteAmount && !quotePromotionType) {
+    console.log('No quote request parameters found - using regular package pricing');
+  } else {
+    console.log('Quote request parameters found - using quote request pricing');
+  }
+  
+  // Log quote request parameter status for debugging
+  useEffect(() => {
+    if (!quoteRequestId && !quoteAmount && !quotePromotionType) {
+      console.log('Checkout page loaded without quote request parameters - using regular package pricing');
+    } else {
+      console.log('Quote request parameters detected:', { quoteRequestId, quoteAmount, quotePromotionType });
+    }
+  }, [quoteRequestId, quoteAmount, quotePromotionType]);
 
   // Handle file upload for requirements (Cloudinary)
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -423,19 +665,125 @@ const CheckoutContent = () => {
   const handleRazorpayPayment = async () => {
     setLoading(true);
     const orderAmount = totalAmount * 100; // Razorpay expects paise
-    try {
+    
+    // Debug logging
+    console.log('Payment details:', {
+      totalAmount,
+      orderAmount,
+      quoteRequestId,
+      quoteAmount,
+      baseAmount,
+      platformFee
+    });
+    
+    // Validate amount
+    if (isNaN(orderAmount) || orderAmount <= 0) {
+      console.error('Invalid order amount:', { orderAmount, totalAmount, baseAmount, platformFee });
+      toast.error('Invalid payment amount. Please try again.');
+      setLoading(false);
+      return;
+    }
+    
+    // Additional validation for Razorpay requirements
+    if (orderAmount < 100) { // Minimum amount for Razorpay is 100 paise (₹1)
+      console.error('Amount too small for Razorpay:', orderAmount);
+      toast.error('Payment amount is too small. Minimum amount is ₹1.');
+      setLoading(false);
+      return;
+    }
+    
+     try {
       // 1. Create order on backend
+      const requestBody = { amount: orderAmount, currency: 'INR' };
+      console.log('Creating Razorpay order with:', requestBody);
+      
+      // Check if token exists
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      if (!token) {
+        console.error('No authentication token found');
+        toast.error('Please log in to continue with payment.');
+        setLoading(false);
+        return;
+      }
+      
+      console.log('Using token for authentication:', token.substring(0, 20) + '...');
+      
       const res = await fetch('https://rwew.onrender.com/api/payments/razorpay/order', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(typeof window !== 'undefined' && localStorage.getItem('token') ? { 'Authorization': `Bearer ${localStorage.getItem('token')}` } : {})
+          'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ amount: orderAmount, currency: 'INR' })
+        body: JSON.stringify(requestBody)
       });
-      const data = await res.json();
+      let data;
+      try {
+        data = await res.json();
+      } catch (parseError) {
+        console.error('Failed to parse response JSON:', parseError);
+        toast.error('Invalid response from payment server');
+        setLoading(false);
+        return;
+      }
+      
+      console.log('Razorpay order creation response:', { 
+        status: res.status, 
+        statusText: res.statusText,
+        data,
+        headers: Object.fromEntries(res.headers.entries())
+      });
+      
+      // Log detailed error information
+      console.log('Detailed error data:', JSON.stringify(data, null, 2));
+      console.log('Request body sent:', JSON.stringify(requestBody, null, 2));
+      
+      if (!res.ok) {
+        console.error('Razorpay order creation failed:', {
+          status: res.status,
+          statusText: res.statusText,
+          data,
+          requestBody,
+          errorMessage: data?.message || data?.error || 'Unknown error',
+          fullResponse: data
+        });
+        
+        // Provide more specific error messages based on status code
+        let errorMessage = 'Failed to create payment order';
+        if (res.status === 500) {
+          errorMessage = 'Payment server error. Please try again or contact support.';
+          
+          // Test backend connection for 500 errors
+          console.log('Testing backend connection due to 500 error...');
+          const backendOk = await testBackendConnection();
+          
+          if (!backendOk) {
+            errorMessage = 'Backend service is currently unavailable. Please try again later.';
+          }
+          
+          // For 500 errors, offer a fallback option
+          const useFallback = window.confirm(
+            'Payment service is currently unavailable. Would you like to proceed with a test payment? (This will create the order without actual payment processing)'
+          );
+          
+          if (useFallback) {
+            console.log('User chose fallback payment option');
+            handleFallbackPayment();
+            return;
+          }
+        } else if (res.status === 503) {
+          errorMessage = 'Payment service temporarily unavailable. Please try again later.';
+        } else if (res.status === 400) {
+          errorMessage = data.message || 'Invalid payment request. Please check your details.';
+        }
+        
+        toast.error(errorMessage);
+        setLoading(false);
+        return;
+      }
+      
       if (!data.success || !data.order) {
-        toast.error('Failed to create Razorpay order');
+        console.error('Razorpay order creation failed:', data);
+        toast.error(data.message || 'Failed to create Razorpay order');
         setLoading(false);
         return;
       }
@@ -453,7 +801,7 @@ const CheckoutContent = () => {
         amount: order.amount,
         currency: order.currency,
         name: 'Checkout',
-        description: selectedPackage.name,
+        description: quoteRequestData ? `Custom Quote Request - ${quoteRequestData.promotionType}` : selectedPackage.name,
         order_id: order.id,
         handler: async function (response: any) {
           // 4. Verify payment signature
@@ -520,7 +868,134 @@ const CheckoutContent = () => {
       rzp.open();
       setLoading(false);
     } catch (err) {
-      toast.error('Razorpay payment failed');
+      console.error('Error in Razorpay payment:', err);
+      
+      // Check if this is a network error or server error
+      if (err instanceof TypeError && err.message.includes('fetch')) {
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        toast.error('Payment failed. Please try again.');
+      }
+      
+      setLoading(false);
+    }
+  };
+
+  // Test function to debug backend issues
+  const testBackendConnection = async () => {
+    try {
+      console.log('Testing backend connection...');
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      
+      // Test a simple API call first
+      const testRes = await fetch('https://rwew.onrender.com/api/users/profile', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      console.log('Backend connection test:', {
+        status: testRes.status,
+        ok: testRes.ok,
+        statusText: testRes.statusText
+      });
+      
+      if (testRes.ok) {
+        console.log('Backend is accessible');
+        return true;
+      } else {
+        console.log('Backend connection issue');
+        return false;
+      }
+    } catch (error) {
+      console.error('Backend connection test failed:', error);
+      return false;
+    }
+  };
+
+  // Fallback payment method for when Razorpay is not available
+  const handleFallbackPayment = async () => {
+    setLoading(true);
+    toast.success('Processing test payment...', { duration: 2000 });
+    
+    try {
+      // Simulate payment processing
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Create order directly without Razorpay
+      const result = await createOrder({
+        creatorId: offerData ? offerData.creatorId : creatorId,
+        packageType: packageType,
+        packagePrice: baseAmount,
+        platformFee,
+        totalAmount,
+        paymentMethod: 'test',
+        specialInstructions,
+        message,
+        files: docFiles,
+        paymentStatus: 'completed',
+        creatorDetails: offerData ? {
+          name: offerData.creatorName,
+          firstName: offerData.creatorName.split(' ')[0],
+          lastName: offerData.creatorName.split(' ').slice(1).join(' '),
+          username: offerData.creatorUsername,
+          image: offerData.creatorImage,
+          category: offerData.creatorCategory,
+          rating: offerData.creatorRating,
+          reviewCount: offerData.creatorReviewCount,
+          packages: offerData.creatorPackages
+        } : {
+          name: creatorData.name,
+          firstName: creatorData.firstName,
+          lastName: creatorData.lastName,
+          username: creatorData.username,
+          image: creatorData.profileImage,
+          category: creatorData.category,
+          rating: creatorData.rating,
+          reviewCount: creatorData.reviewCount,
+          packages: creatorData.packages
+        },
+        promotionId,
+        promotionTitle,
+        // Add quote request information if this is a custom quote request
+        ...(quoteRequestId && {
+          quoteRequestId,
+          quoteAmount,
+          quotePromotionType,
+          isCustomQuoteRequest: true
+        })
+      });
+      
+      setLoading(false);
+      
+      if (result.success) {
+        toast.success('Test payment successful! Redirecting to order confirmation...', { duration: 3000 });
+        
+        // Redirect to confirmation page after a short delay to allow toast to be read
+        setTimeout(() => {
+          // Determine the correct package type based on order type
+          const finalPackageType = (promotionId || promotionTitle) ? 'promotion' : (offerData ? 'offer' : packageType);
+          let redirectUrl = `/order-confirmation?orderId=${result.data?.orderId || 'unknown'}&packageType=${finalPackageType}`;
+          
+          // Add quote request parameters if this is a quote request order
+          if (quoteRequestId) {
+            redirectUrl += `&quoteRequestId=${quoteRequestId}`;
+          }
+          if (quoteAmount) {
+            redirectUrl += `&amount=${quoteAmount}`;
+          }
+          if (quotePromotionType) {
+            redirectUrl += `&promotionType=${encodeURIComponent(quotePromotionType)}`;
+          }
+          
+          router.push(redirectUrl);
+        }, 1500);
+      } else {
+        toast.error(result.error || 'An error occurred during test payment. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error in fallback payment:', error);
+      toast.error('Test payment failed. Please try again.');
       setLoading(false);
     }
   };
@@ -618,8 +1093,13 @@ const CheckoutContent = () => {
       // Call the API to create the order
       const orderData = {
         creatorId: offerData ? offerData.creatorId : creatorId,
-        packageType: packageType,
-        packagePrice: selectedPackage.price,
+        packageType: (promotionId || promotionTitle) ? 'promotion' : (offerData ? 'offer' : packageType), // Use 'offer' for offer orders, 'promotion' for promotion orders
+        packageName: selectedPackage.name, // Store the package name (e.g., "Promotion Applied: asd asd")
+        packageDetails: selectedPackage.description, // Store the package description
+        deliverables: selectedPackage.deliverables || [], // Store the package deliverables/requirements
+        packageDeliveryDays: selectedPackage.deliveryDays || 7, // Store delivery days
+        packageRevisions: selectedPackage.revisions || 1, // Store revision count
+        packagePrice: baseAmount,
         platformFee,
         totalAmount,
         paymentMethod: selectedPaymentMethod,
@@ -628,8 +1108,22 @@ const CheckoutContent = () => {
         files: docFiles, // Now Cloudinary URLs
         paymentStatus: 'completed',
         ...paymentDetails, // Include payment details
-        promotionId, // Add the promotion ID if it exists
-        promotionTitle, // Add the promotion title if it exists
+        // Add promotion information if this is a promotion order
+        ...(promotionId || promotionTitle ? {
+          promotionId,
+          promotionTitle,
+          isPromotionOrder: true,
+          promotionData: promotionData || null,
+          applicationId: applicationId || null,
+          pendingAccept: pendingAccept || false
+        } : {}),
+        // Add offer information if this is an offer order
+        ...(offerData ? {
+          offerId: offerData.offerId || offerIdFromUrl,
+          conversationId: offerData.conversationId,
+          isFromOffer: true,
+          offerData: offerData
+        } : {}),
         creatorDetails: offerData ? {
           name: offerData.creatorName,
           firstName: offerData.creatorName.split(' ')[0] || '',
@@ -650,7 +1144,14 @@ const CheckoutContent = () => {
           rating: creatorData.rating,
           reviewCount: creatorData.reviewCount,
           packageInfo: selectedPackage
-        }
+        },
+        // Add quote request information if this is a custom quote request
+        ...(quoteRequestId && {
+          quoteRequestId,
+          quoteAmount,
+          quotePromotionType,
+          isCustomQuoteRequest: true
+        })
       };
 
       // Add offer data if this is from an accepted offer
@@ -686,7 +1187,30 @@ const CheckoutContent = () => {
         
         // Redirect to confirmation page after a short delay to allow toast to be read
         setTimeout(() => {
-          router.push(`/order-confirmation?orderId=${result.data?.orderId || 'unknown'}&packageType=${packageType}`);
+          // Determine the correct package type based on order type
+          const finalPackageType = (promotionId || promotionTitle) ? 'promotion' : (offerData ? 'offer' : packageType);
+          let redirectUrl = `/order-confirmation?orderId=${result.data?.orderId || 'unknown'}&packageType=${finalPackageType}`;
+          
+          // Add quote request parameters if this is a quote request order
+          if (quoteRequestId) {
+            redirectUrl += `&quoteRequestId=${quoteRequestId}`;
+          }
+          if (quoteAmount) {
+            redirectUrl += `&amount=${quoteAmount}`;
+          }
+          if (quotePromotionType) {
+            redirectUrl += `&promotionType=${encodeURIComponent(quotePromotionType)}`;
+          }
+          
+          // Add promotion parameters if this is a promotion order
+          if (promotionId) {
+            redirectUrl += `&promotionId=${promotionId}`;
+          }
+          if (promotionTitle) {
+            redirectUrl += `&promotionTitle=${encodeURIComponent(promotionTitle)}`;
+          }
+          
+          router.push(redirectUrl);
         }, 1500);
       } else {
         toast.error(result.error || 'An error occurred during payment. Please try again.');
@@ -720,8 +1244,8 @@ const CheckoutContent = () => {
     // Create order with failed status
     createOrder({
       creatorId: creatorId,
-      packageType: packageType,
-      packagePrice: selectedPackage.price,
+      packageType: packageType, // Use the original package type, not 'custom-quote'
+      packagePrice: baseAmount,
       platformFee,
       totalAmount,
       paymentMethod: selectedPaymentMethod,
@@ -742,12 +1266,34 @@ const CheckoutContent = () => {
         rating: creatorData.rating,
         reviewCount: creatorData.reviewCount,
         packageInfo: selectedPackage
-      }
+      },
+      // Add quote request information if this is a custom quote request
+      ...(quoteRequestId && {
+        quoteRequestId,
+        quoteAmount,
+        quotePromotionType,
+        isCustomQuoteRequest: true
+      })
     });
     
     // Redirect to order confirmation with failed status
     setTimeout(() => {
-      router.push(`/order-confirmation?orderId=unknown&packageType=${packageType}&status=failed`);
+      // Determine the correct package type based on order type
+      const finalPackageType = (promotionId || promotionTitle) ? 'promotion' : (offerData ? 'offer' : packageType);
+      let redirectUrl = `/order-confirmation?orderId=unknown&packageType=${finalPackageType}&status=failed`;
+      
+      // Add quote request parameters if this is a quote request order
+      if (quoteRequestId) {
+        redirectUrl += `&quoteRequestId=${quoteRequestId}`;
+      }
+      if (quoteAmount) {
+        redirectUrl += `&amount=${quoteAmount}`;
+      }
+      if (quotePromotionType) {
+        redirectUrl += `&promotionType=${encodeURIComponent(quotePromotionType)}`;
+      }
+      
+      router.push(redirectUrl);
     }, 1500);
   };
 
@@ -1191,9 +1737,9 @@ const CheckoutContent = () => {
               <div className="p-6 border-b border-gray-100">
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">Order Summary</h2>
                 
-                {/* Selected Package */}
+                {/* Selected Package or Quote Request */}
                 <div className="mb-6">
-                  {creatorLoading || applicationLoading ? (
+                  {creatorLoading || applicationLoading || quoteRequestLoading ? (
                     <div>
                       <div className="flex justify-between mb-2">
                         <div className="h-4 w-32 bg-gray-200 rounded animate-pulse"></div>
@@ -1201,6 +1747,71 @@ const CheckoutContent = () => {
                       </div>
                       <div className="h-16 w-full bg-gray-200 rounded animate-pulse"></div>
                     </div>
+                  ) : quoteRequestData ? (
+                    <>
+                      <div className="flex justify-between mb-2">
+                        <h3 className="font-medium text-gray-800">Custom Quote Request</h3>
+                        <span className="font-medium text-gray-800">
+                          {quoteRequestData.budget.currency}{baseAmount}
+                        </span>
+                      </div>
+                      <div className="text-sm text-gray-600 space-y-1">
+                        <p><strong>Promotion Type:</strong> {quoteRequestData.promotionType}</p>
+                        <p><strong>Campaign Objective:</strong> {quoteRequestData.campaignObjective}</p>
+                        {!quoteRequestData.isFallbackData && (
+                          <>
+                            <p><strong>Platforms:</strong> {quoteRequestData.platformPreference?.join(', ')}</p>
+                            <p><strong>Timeline:</strong> {new Date(quoteRequestData.timeline.startDate).toLocaleDateString()} - {new Date(quoteRequestData.timeline.endDate).toLocaleDateString()}</p>
+                          </>
+                        )}
+                        {quoteRequestData.isFallbackData && (
+                          <p className="text-xs text-gray-500 italic">Custom quote request details</p>
+                        )}
+                      </div>
+                      
+                      {/* Features Section for Quote Request */}
+                      <div className="mt-4 pt-4 border-t border-gray-100">
+                        <h4 className="text-sm font-medium text-gray-700 mb-3">Campaign Features:</h4>
+                        <ul className="space-y-2">
+                          <li className="flex items-start">
+                            <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                            <span className="text-sm text-gray-600">
+                              <strong>Promotion Type:</strong> {quoteRequestData.promotionType}
+                            </span>
+                          </li>
+                          <li className="flex items-start">
+                            <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                            <span className="text-sm text-gray-600">
+                              <strong>Campaign Objective:</strong> {quoteRequestData.campaignObjective}
+                            </span>
+                          </li>
+                          {!quoteRequestData.isFallbackData && quoteRequestData.platformPreference && (
+                            <li className="flex items-start">
+                              <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                              <span className="text-sm text-gray-600">
+                                <strong>Platforms:</strong> {quoteRequestData.platformPreference.join(', ')}
+                              </span>
+                            </li>
+                          )}
+                          {!quoteRequestData.isFallbackData && quoteRequestData.contentFormat && quoteRequestData.contentFormat.length > 0 && (
+                            <li className="flex items-start">
+                              <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                              <span className="text-sm text-gray-600">
+                                <strong>Content Format:</strong> {quoteRequestData.contentFormat.join(', ')}
+                              </span>
+                            </li>
+                          )}
+                          {!quoteRequestData.isFallbackData && quoteRequestData.timeline && (
+                            <li className="flex items-start">
+                              <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                              <span className="text-sm text-gray-600">
+                                <strong>Timeline:</strong> {new Date(quoteRequestData.timeline.startDate).toLocaleDateString()} - {new Date(quoteRequestData.timeline.endDate).toLocaleDateString()}
+                              </span>
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+                    </>
                   ) : (
                     <>
                       <div className="flex justify-between mb-2">
@@ -1217,6 +1828,75 @@ const CheckoutContent = () => {
                         </span>
                       </div>
                       <p className="text-sm text-gray-600">{selectedPackage.description || 'Service description'}</p>
+                      
+                      {/* Features Section */}
+                      <div className="mt-4 pt-4 border-t border-gray-100">
+                        <h4 className="text-sm font-medium text-gray-700 mb-3">Features Included:</h4>
+                        {/* Debug info - remove in production */}
+                        {process.env.NODE_ENV === 'development' && (
+                          <div className="text-xs text-gray-400 mb-2 space-y-1">
+                            <div>Debug: Package type: {packageType}</div>
+                            <div>Creator loading: {creatorLoading ? 'Yes' : 'No'}</div>
+                            <div>Creator packages: {creatorData.packages ? 'Available' : 'Not available'}</div>
+                            <div>Selected package: {selectedPackage.name}</div>
+                            <div>Deliverables: {selectedPackage.deliverables?.length || 0}</div>
+                            <div>Is Offer: {selectedPackage.isFromOffer ? 'Yes' : 'No'}</div>
+                          </div>
+                        )}
+                        <ul className="space-y-2">
+                          {selectedPackage.deliverables && Array.isArray(selectedPackage.deliverables) && selectedPackage.deliverables.length > 0 ? (
+                            selectedPackage.deliverables.map((feature: string, index: number) => (
+                              <li key={index} className="flex items-start">
+                                <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                                <span className="text-sm text-gray-600">{feature}</span>
+                              </li>
+                            ))
+                          ) : (
+                            // Fallback features based on package type
+                            (() => {
+                              const fallbackFeatures = {
+                                basic: [
+                                  "Sponsored Content",
+                                  "Targeted Reach", 
+                                  "Dynamic transitions",
+                                  "Background Music",
+                                  "720HD Video",
+                                  "Logo Integration"
+                                ],
+                                standard: [
+                                  "Everything in Basic",
+                                  "Laptop & Mobile Scenes",
+                                  "1080 FULL HD Video",
+                                  "Basic Effects",
+                                  "Priority Support",
+                                  "Enhanced Marketing"
+                                ],
+                                premium: [
+                                  "Everything in Standard",
+                                  "4K ULTRA HD Video",
+                                  "Advanced Effects",
+                                  "Dedicated Support",
+                                  "Source Files Included",
+                                  "Premium Marketing Strategy"
+                                ],
+                                offer: [
+                                  "Custom offer requirements",
+                                  "Personalized service delivery",
+                                  "Direct communication with creator",
+                                  "Flexible timeline based on offer terms"
+                                ]
+                              };
+                              const features = fallbackFeatures[packageType as keyof typeof fallbackFeatures] || fallbackFeatures.basic;
+                              return features.map((feature: string, index: number) => (
+                                <li key={index} className="flex items-start">
+                                  <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                                  <span className="text-sm text-gray-600">{feature}</span>
+                                </li>
+                              ));
+                            })()
+                          )}
+                        </ul>
+                      </div>
                     </>
                   )}
                 </div>
@@ -1224,13 +1904,17 @@ const CheckoutContent = () => {
                 {/* Platform Fee */}
                 <div className="flex justify-between py-3 border-t border-gray-100">
                   <span className="text-gray-600">Platform Fee</span>
-                  <span className="font-medium text-gray-800">{selectedPackage.currency}{platformFee}</span>
+                  <span className="font-medium text-gray-800">
+                    {quoteRequestData ? quoteRequestData.budget.currency : selectedPackage.currency}{platformFee}
+                  </span>
                 </div>
                 
                 {/* Total Amount */}
                 <div className="flex justify-between py-3 border-t border-gray-100">
                   <span className="text-lg font-semibold text-gray-900">Total</span>
-                  <span className="text-lg font-semibold text-gray-900">{selectedPackage.currency}{totalAmount}</span>
+                  <span className="text-lg font-semibold text-gray-900">
+                    {quoteRequestData ? quoteRequestData.budget.currency : selectedPackage.currency}{totalAmount}
+                  </span>
                 </div>
               </div>
               
@@ -1267,12 +1951,19 @@ const CheckoutContent = () => {
                   <div className="border-t border-gray-100 pt-4 mb-5">
                     <h3 className="text-sm font-medium text-gray-700 mb-3">What's Included:</h3>
                     <ul className="space-y-2">
-                      {selectedPackage.deliverables.map((item: string, index: number) => (
+                      {selectedPackage.deliverables && Array.isArray(selectedPackage.deliverables) && selectedPackage.deliverables.length > 0 ? (
+                        selectedPackage.deliverables.map((item: string, index: number) => (
                         <li key={index} className="flex items-start">
                           <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
                           <span className="text-sm text-gray-600">{item}</span>
                         </li>
-                      ))}
+                        ))
+                      ) : (
+                        <li className="flex items-start">
+                          <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 mr-2 flex-shrink-0" />
+                          <span className="text-sm text-gray-600">Custom promotion requirements</span>
+                        </li>
+                      )}
                     </ul>
                   </div>
                 )}

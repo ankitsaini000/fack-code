@@ -27,7 +27,8 @@ export default function ConversationItem({ conversation, onClick }: Conversation
     return null;
   }
   const otherParticipant = conversation.otherUser;
-  const isUnread = conversation.lastMessage?.isRead === false;
+  const isUnread = conversation.lastMessage?.isRead === false || (conversation as any).unreadCount > 0;
+  const unreadCount = (conversation as any).unreadCount || 0;
   // Placeholder: Assume online if avatar exists (replace with real status if available)
   const isOnline = !!otherParticipant.avatar;
 
@@ -69,7 +70,16 @@ export default function ConversationItem({ conversation, onClick }: Conversation
         </div>
         {conversation.lastMessage && (
           <div className="flex items-center gap-2 mt-0.5">
-            {isUnread && <span className="inline-block w-2 h-2 rounded-full bg-purple-500 animate-pulse" title="Unread"></span>}
+            {isUnread && (
+              <div className="flex items-center gap-1">
+                <span className="inline-block w-2 h-2 rounded-full bg-purple-500 animate-pulse" title="Unread"></span>
+                {unreadCount > 1 && (
+                  <span className="inline-flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-purple-600 rounded-full">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </div>
+            )}
             <p className={`text-sm truncate ${isUnread ? 'text-gray-900 font-medium' : 'text-gray-500'}`}>{conversation.lastMessage.content}</p>
           </div>
         )}

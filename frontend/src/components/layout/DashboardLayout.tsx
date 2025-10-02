@@ -260,19 +260,33 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
   }, [user, isAuthenticated]);
 
   useEffect(() => {
+    let isMounted = true;
+    let fetchTimeout: NodeJS.Timeout | null = null;
+    
     async function fetchUnreadCount() {
+      if (!isMounted) return;
+      
       console.log('fetchUnreadCount called');
       const token = localStorage.getItem('token');
       if (!token) return;
+      
       // Normalize API base URL
-    const rawApiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
-    const cleanedApiBase = rawApiBase.replace(/\/+$/, '');
-    const API_BASE_URL = cleanedApiBase || 'https://rwew.onrender.com/api';
+      const rawApiBase = (process.env.NEXT_PUBLIC_API_URL || '').trim();
+      const cleanedApiBase = rawApiBase.replace(/\/+$/, '');
+      const API_BASE_URL = cleanedApiBase || 'https://rwew.onrender.com/api';
+      
       try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+        
         const res = await fetch(`${API_BASE_URL}/messages/conversations`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: { 'Authorization': `Bearer ${token}` },
+          signal: controller.signal
         });
-        if (res.ok) {
+        
+        clearTimeout(timeoutId);
+        
+        if (res.ok && isMounted) {
           const conversations = await res.json();
           const convos = Array.isArray(conversations) ? conversations : conversations.data || [];
           const totalUnread = convos.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
@@ -280,24 +294,43 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
           console.log('Unread count updated:', totalUnread);
         }
       } catch (e) {
-        setUnreadCount(0);
-        console.log('Error fetching unread count:', e);
+        if (isMounted) {
+          setUnreadCount(0);
+          console.log('Error fetching unread count:', e);
+        }
       }
     }
+    
+    // Debounced fetch function
+    const debouncedFetchUnreadCount = () => {
+      if (fetchTimeout) {
+        clearTimeout(fetchTimeout);
+      }
+      fetchTimeout = setTimeout(fetchUnreadCount, 500);
+    };
+    
     fetchUnreadCount();
+    
     if (!socket) {
       console.log('Socket not available');
       return;
     }
+    
     console.log('Setting up socket listeners for new_message, message_read, and newNotification');
-    socket.on('new_message', fetchUnreadCount);
-    socket.on('message_read', fetchUnreadCount);
+    socket.on('new_message', debouncedFetchUnreadCount);
+    socket.on('message_read', debouncedFetchUnreadCount);
     socket.on('newNotification', fetchNotifications);
-    // Fallback polling every 10 seconds
-    const interval = setInterval(fetchUnreadCount, 10000);
+    
+    // Reduced polling frequency to every 30 seconds
+    const interval = setInterval(debouncedFetchUnreadCount, 30000);
+    
     return () => {
-      socket.off('new_message', fetchUnreadCount);
-      socket.off('message_read', fetchUnreadCount);
+      isMounted = false;
+      if (fetchTimeout) {
+        clearTimeout(fetchTimeout);
+      }
+      socket.off('new_message', debouncedFetchUnreadCount);
+      socket.off('message_read', debouncedFetchUnreadCount);
       socket.off('newNotification', fetchNotifications);
       clearInterval(interval);
     };
@@ -375,7 +408,7 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
       )}
       {/* Sidebar - Desktop/Mobile */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white transform ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full"
         } transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:h-screen`}
         role="navigation"
@@ -391,7 +424,7 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
-        <div className="h-full px-3 py-4 overflow-y-auto bg-white border-r flex flex-col">
+        <div className="h-full px-3 py-4 overflow-y-auto bg-white border-r flex flex-col scrollbar-hide">
           {/* Logo */}
           <div className="flex items-center justify-center py-6 mb-8 border-b border-gray-100">
             <Link href="/" className="flex items-center" onClick={() => setIsSidebarOpen(false)}>

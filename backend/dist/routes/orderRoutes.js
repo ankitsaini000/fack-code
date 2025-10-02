@@ -21,6 +21,7 @@ router.post('/', auth_1.protect, orderController_1.default.createOrder);
 router.post('/test-order', auth_1.protect, orderController_1.default.createTestOrder);
 router.get('/myorders', auth_1.protect, orderController_1.default.getMyOrders);
 router.get('/brand', auth_1.protect, orderController_1.default.getBrandOrders);
+router.get('/by-quote-request/:quoteRequestId', auth_1.protect, orderController_1.default.getOrdersByQuoteRequestId);
 // Creator and Admin routes
 router.get('/', auth_1.protect, (0, auth_1.authorize)('creator', 'admin'), orderController_1.default.getOrders);
 // Order by ID routes (must be after /myorders to avoid conflict)
@@ -36,6 +37,8 @@ router.put('/:id/status', auth_1.protect, (0, auth_1.authorize)('creator'), orde
 router.put('/:id/feedback', auth_1.protect, (0, auth_1.authorize)('creator'), orderController_1.default.addOrderFeedback);
 router.put('/:id/pay', auth_1.protect, orderController_1.default.updateOrderToPaid);
 router.put('/:id/complete', auth_1.protect, orderController_1.default.completeOrder);
+// Order cancellation route
+router.post('/:orderId/cancel', auth_1.protect, orderController_1.default.cancelOrder);
 // Route for creator to submit work for client approval
 router.put('/:orderId/submit-work', auth_1.protect, (0, auth_1.authorize)('creator'), upload.array('files', 5), // Allow up to 5 files
 orderController_1.default.submitWorkForApproval);

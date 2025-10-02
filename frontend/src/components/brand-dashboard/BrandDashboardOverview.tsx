@@ -19,6 +19,7 @@ import { getReviewByOrderId, getBrandPromotions, getPromotionApplications, getBr
 import WorkSubmissions from './WorkSubmissions';
 import WorkSubmissionModal from './WorkSubmissionModal';
 import BrandQuoteRequests from './BrandQuoteRequests';
+import QuoteAcceptedModal from './QuoteAcceptedModal';
 import API from '../../services/api';
 import RatingMessage from '../ui/RatingMessage';
 
@@ -199,6 +200,10 @@ export default function BrandDashboardOverview({
   const [brandId, setBrandId] = useState<string>('');
   const [brandUserLoading, setBrandUserLoading] = useState(true);
   const [brandUserError, setBrandUserError] = useState<string | null>(null);
+  // Quote accepted modal state
+  const [showQuoteAcceptedModal, setShowQuoteAcceptedModal] = useState(false);
+  const [acceptedQuoteRequest, setAcceptedQuoteRequest] = useState<any>(null);
+  const [pendingAcceptedQuotes, setPendingAcceptedQuotes] = useState<any[]>([]);
   
   console.log('Rendering messages:', recentMessages);
   
@@ -440,6 +445,42 @@ export default function BrandDashboardOverview({
         setBrandExperienceAvg(0);
       })
       .finally(() => setBrandExperienceLoading(false));
+  };
+
+  // Function to handle quote request acceptance
+  const handleQuoteAccepted = (quoteRequest: any) => {
+    // Add to pending quotes if not already there
+    setPendingAcceptedQuotes(prev => {
+      const exists = prev.find(q => q._id === quoteRequest._id);
+      if (!exists) {
+        return [...prev, quoteRequest];
+      }
+      return prev;
+    });
+    
+    setAcceptedQuoteRequest(quoteRequest);
+    setShowQuoteAcceptedModal(true);
+  };
+
+  // Function to close quote accepted modal
+  const closeQuoteAcceptedModal = () => {
+    setShowQuoteAcceptedModal(false);
+    setAcceptedQuoteRequest(null);
+  };
+
+  // Function to force open the modal (called by the timer)
+  const forceOpenQuoteModal = () => {
+    if (pendingAcceptedQuotes.length > 0) {
+      // Show the most recent pending quote
+      const mostRecent = pendingAcceptedQuotes[pendingAcceptedQuotes.length - 1];
+      setAcceptedQuoteRequest(mostRecent);
+      setShowQuoteAcceptedModal(true);
+    }
+  };
+
+  // Function to handle payment initiation (remove from pending list)
+  const handlePaymentInitiated = (quoteId: string) => {
+    setPendingAcceptedQuotes(prev => prev.filter(q => q._id !== quoteId));
   };
 
   return (
@@ -784,19 +825,17 @@ export default function BrandDashboardOverview({
               
               {/* Empty card with "Find more creators" button */}
               <div className="min-w-[250px] sm:min-w-[280px] md:min-w-[300px] max-w-[250px] sm:max-w-[280px] md:max-w-[300px] mx-1 sm:mx-2 last:mr-4 sm:last:mr-6 md:last:mr-8 snap-start">
-                <Link href="/find-creators" className="block w-full h-full">
-                  <div className="border border-dashed border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors p-3 sm:p-4 md:p-6 flex flex-col items-center justify-center h-full">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full bg-purple-100 flex items-center justify-center mb-2 sm:mb-3 md:mb-4">
-                      <Users className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 text-purple-600" />
-                    </div>
-                    <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-1 sm:mb-2 text-center">Discover More Creators</h3>
-                    <p className="text-xs sm:text-sm text-gray-600 mb-2 sm:mb-3 md:mb-4 text-center">Find the perfect creators for your campaigns</p>
-                    <Link href="/find-creators" className="bg-purple-600 hover:bg-purple-700 text-white py-1.5 sm:py-2 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-medium flex items-center">
-                      <Plus className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
-                      Browse Creators
-                    </Link>
+                <div className="border border-dashed border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors p-3 sm:p-4 md:p-6 flex flex-col items-center justify-center h-full">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full bg-purple-100 flex items-center justify-center mb-2 sm:mb-3 md:mb-4">
+                    <Users className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 text-purple-600" />
                   </div>
-                </Link>
+                  <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-1 sm:mb-2 text-center">Discover More Creators</h3>
+                  <p className="text-xs sm:text-sm text-gray-600 mb-2 sm:mb-3 md:mb-4 text-center">Find the perfect creators for your campaigns</p>
+                  <Link href="/find-creators" className="bg-purple-600 hover:bg-purple-700 text-white py-1.5 sm:py-2 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-medium flex items-center">
+                    <Plus className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                    Browse Creators
+                  </Link>
+                </div>
               </div>
             </div>
             
@@ -841,7 +880,7 @@ export default function BrandDashboardOverview({
           </h2>
           <Link href="/brand-dashboard?tab=quote-requests" className="text-purple-600 hover:text-purple-800 text-sm font-medium">View All</Link>
         </div>
-        <BrandQuoteRequests limit={2} statusFilter="pending" hideHeader />
+        <BrandQuoteRequests limit={2} hideHeader onQuoteAccepted={handleQuoteAccepted} />
       </div>
       
       {/* Active Promotions Section */}
@@ -1178,6 +1217,15 @@ export default function BrandDashboardOverview({
           </>
         )}
       </div>
+
+      {/* Quote Accepted Modal */}
+      <QuoteAcceptedModal
+        isOpen={showQuoteAcceptedModal}
+        onClose={closeQuoteAcceptedModal}
+        onForceOpen={forceOpenQuoteModal}
+        onPaymentInitiated={handlePaymentInitiated}
+        quoteRequest={acceptedQuoteRequest}
+      />
     </div>
   );
 }

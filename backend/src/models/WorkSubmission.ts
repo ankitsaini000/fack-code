@@ -4,6 +4,7 @@ export interface IWorkSubmission extends Document {
   order: mongoose.Types.ObjectId;
   creator: mongoose.Types.ObjectId;
   client: mongoose.Types.ObjectId;
+  title?: string;
   files: Array<{
     filename: string;
     mimetype: string;
@@ -39,6 +40,10 @@ const WorkSubmissionSchema = new Schema<IWorkSubmission>(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'Client reference is required']
+    },
+    title: {
+      type: String,
+      required: false
     },
     files: [{
       filename: {

@@ -14,6 +14,7 @@ import paymentVerificationRoutes from './routes/paymentVerificationRoutes';
 import testRoutes from './routes/testRoutes';
 import contactInfoRoutes from './routes/contactInfoRoutesMinimal';
 import contactFormRoutes from './routes/contactFormRoutes';
+import cancelRequestRoutes from './routes/cancelRequestRoutes';
 
 const app = express();
 
@@ -45,5 +46,8 @@ console.log('ContactInfo routes registered at /api/contact-info');
 
 app.use('/api/contact-form', contactFormRoutes);
 console.log('ContactForm routes registered at /api/contact-form');
+
+app.use('/api/cancel-requests', cancelRequestRoutes);
+console.log('CancelRequest routes registered at /api/cancel-requests');
 
 export default app;

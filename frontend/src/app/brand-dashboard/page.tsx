@@ -32,6 +32,7 @@ import WorkSubmissions from '../../components/brand-dashboard/WorkSubmissions';
 import WorkSubmissionModal from '../../components/brand-dashboard/WorkSubmissionModal';
 import { useRouter, useSearchParams } from 'next/navigation';
 import BrandQuoteRequests from "../../components/brand-dashboard/BrandQuoteRequests";
+import QuoteAcceptedModal from "../../components/brand-dashboard/QuoteAcceptedModal";
 import { toast } from "react-hot-toast";
 import { WorkSubmission } from '@/types/workSubmission';
 import BrandDashboardSettings from '../../components/brand-dashboard/BrandDashboardSettings';
@@ -161,6 +162,11 @@ function BrandDashboardContent() {
   // Add promotion state variables
   const [showPromotionModal, setShowPromotionModal] = useState(false);
   const [promotionStep, setPromotionStep] = useState(1);
+  
+  // Quote accepted modal state
+  const [showQuoteAcceptedModal, setShowQuoteAcceptedModal] = useState(false);
+  const [acceptedQuoteRequest, setAcceptedQuoteRequest] = useState<any>(null);
+  const [pendingAcceptedQuotes, setPendingAcceptedQuotes] = useState<any[]>([]);
   const [promotionData, setPromotionData] = useState({
     title: "",
     description: "",
@@ -671,6 +677,41 @@ function BrandDashboardContent() {
     setSelectedSubmission(submission);
   };
 
+  // Quote accepted modal handlers
+  const handleQuoteAccepted = (quoteRequest: any) => {
+    // Add to pending quotes if not already there
+    setPendingAcceptedQuotes(prev => {
+      const exists = prev.find(q => q._id === quoteRequest._id);
+      if (!exists) {
+        return [...prev, quoteRequest];
+      }
+      return prev;
+    });
+    
+    setAcceptedQuoteRequest(quoteRequest);
+    setShowQuoteAcceptedModal(true);
+  };
+
+  const closeQuoteAcceptedModal = () => {
+    setShowQuoteAcceptedModal(false);
+    setAcceptedQuoteRequest(null);
+  };
+
+  // Function to force open the modal (called by the timer)
+  const forceOpenQuoteModal = () => {
+    if (pendingAcceptedQuotes.length > 0) {
+      // Show the most recent pending quote
+      const mostRecent = pendingAcceptedQuotes[pendingAcceptedQuotes.length - 1];
+      setAcceptedQuoteRequest(mostRecent);
+      setShowQuoteAcceptedModal(true);
+    }
+  };
+
+  // Function to handle payment initiation (remove from pending list)
+  const handlePaymentInitiated = (quoteId: string) => {
+    setPendingAcceptedQuotes(prev => prev.filter(q => q._id !== quoteId));
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -749,7 +790,7 @@ function BrandDashboardContent() {
           />
         );
       case "quote-requests":
-        return <BrandQuoteRequests />;
+        return <BrandQuoteRequests onQuoteAccepted={handleQuoteAccepted} />;
       case "submissions":
         return (
           <WorkSubmissions
@@ -969,6 +1010,15 @@ function BrandDashboardContent() {
           onReleasePayment={handleReleasePayment}
         />
       )}
+
+      {/* Quote Accepted Modal */}
+      <QuoteAcceptedModal
+        isOpen={showQuoteAcceptedModal}
+        onClose={closeQuoteAcceptedModal}
+        onForceOpen={forceOpenQuoteModal}
+        onPaymentInitiated={handlePaymentInitiated}
+        quoteRequest={acceptedQuoteRequest}
+      />
 
       {/* Error Popup */}
       <ErrorPopup

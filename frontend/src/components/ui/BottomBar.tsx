@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
+import { useModal } from '../../context/ModalContext';
 import { Home, Gift, MessageSquare, User, Users, Search, Bell, Handshake } from 'lucide-react';
 
 const creatorMenu = [
@@ -24,6 +25,7 @@ const brandMenu = [
 
 const BottomBar = () => {
   const { user, isAuthenticated } = useAuth();
+  const { isBankAccountModalOpen } = useModal();
   const pathname = usePathname(); // Always call hooks at the top level
   const [isCustomQuoteModalOpen, setIsCustomQuoteModalOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -34,7 +36,9 @@ const BottomBar = () => {
       const hasModalClass = document.body.classList.contains('custom-quote-modal-open') || 
                            document.body.classList.contains('quote-request-modal-open') ||
                            document.body.classList.contains('coming-soon-modal-open') ||
-                           document.body.classList.contains('schedule-call-modal-open');
+                           document.body.classList.contains('schedule-call-modal-open') ||
+                           document.body.classList.contains('promotion-modal-open');
+      
       setIsCustomQuoteModalOpen(hasModalClass);
     };
     
@@ -83,6 +87,9 @@ const BottomBar = () => {
   
   // Hide bottom bar when mobile sidebar is open
   if (isMobileSidebarOpen) return null;
+  
+  // Hide bottom bar when bank account modal is open on mobile
+  if (isBankAccountModalOpen) return null;
   
   const role = user?.role === 'creator' ? 'creator' : 'brand';
   const menu = role === 'creator' ? creatorMenu : brandMenu;

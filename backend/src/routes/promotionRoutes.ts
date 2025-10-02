@@ -23,6 +23,8 @@ router.route('/:id')
 router.put('/:id/publish', authorize('brand'), promotionController.publishPromotion);
 
 // Admin routes
+router.get('/admin/brand/:brandId', authorize('admin'), promotionController.getPromotionsByBrandId);
+router.put('/admin/:id/stop', authorize('admin'), promotionController.stopPromotion);
 router.get('/admin/check-deadlines', authorize('admin'), async (req, res) => {
   try {
     const result = await promotionController.checkAndUpdatePromotionStatuses();

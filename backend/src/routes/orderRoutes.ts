@@ -19,6 +19,7 @@ router.post('/', protect, orderController.createOrder);
 router.post('/test-order', protect, orderController.createTestOrder);
 router.get('/myorders', protect, orderController.getMyOrders);
 router.get('/brand', protect, orderController.getBrandOrders);
+router.get('/by-quote-request/:quoteRequestId', protect, orderController.getOrdersByQuoteRequestId);
 
 // Creator and Admin routes
 router.get('/', protect, authorize('creator', 'admin'), orderController.getOrders);
@@ -37,6 +38,9 @@ router.put('/:id/status', protect, authorize('creator'), orderController.updateO
 router.put('/:id/feedback', protect, authorize('creator'), orderController.addOrderFeedback);
 router.put('/:id/pay', protect, orderController.updateOrderToPaid);
 router.put('/:id/complete', protect, orderController.completeOrder);
+
+// Order cancellation route
+router.post('/:orderId/cancel', protect, orderController.cancelOrder);
 
 // Route for creator to submit work for client approval
 router.put(

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.exportBrandCreatorInteractions = exports.createTestOrder = exports.submitWorkForApproval = exports.getBrandOrders = exports.addOrderFeedback = exports.updateOrderStatus = exports.getOrderByIdCreator = exports.getOrders = exports.getMyOrders = exports.completeOrder = exports.updateOrderToPaid = exports.getOrderById = exports.createOrder = void 0;
+exports.getOrdersByQuoteRequestId = exports.exportBrandCreatorInteractions = exports.createTestOrder = exports.submitWorkForApproval = exports.cancelOrder = exports.getBrandOrders = exports.addOrderFeedback = exports.updateOrderStatus = exports.getOrderByIdCreator = exports.getOrders = exports.getMyOrders = exports.completeOrder = exports.updateOrderToPaid = exports.getOrderById = exports.createOrder = void 0;
 const express_async_handler_1 = __importDefault(require("express-async-handler"));
 const Order_1 = __importDefault(require("../models/Order"));
 const Payment_1 = __importDefault(require("../models/Payment"));
@@ -23,25 +23,43 @@ cloudinary_1.v2.config({
     api_key: process.env.CLOUDINARY_API_KEY || '324744317225964',
     api_secret: process.env.CLOUDINARY_API_SECRET || 'mY31tPtm4lWqz33zLKK8b_JhH2w'
 });
-// Helper function to upload file to Cloudinary
+// Helper function to upload file to Cloudinary with optimizations
 const uploadToCloudinary = async (file, folder) => {
     return new Promise((resolve, reject) => {
         const uploadStream = cloudinary_1.v2.uploader.upload_stream({
             folder: `work_submissions/${folder}`,
             resource_type: 'auto', // Automatically detect file type
+            quality: 'auto', // Auto-optimize quality
+            fetch_format: 'auto', // Auto-optimize format
+            transformation: [
+                { width: 1920, height: 1080, crop: 'limit' }, // Limit image size
+                { quality: 'auto' }
+            ],
+            timeout: 60000, // 60 second timeout
+            chunk_size: 6000000, // 6MB chunks for better performance
         }, (error, result) => {
             if (error) {
                 console.error('Cloudinary upload error:', error);
                 reject(error);
             }
             else {
+                console.log('File uploaded successfully:', result.secure_url);
                 resolve(result.secure_url);
             }
         });
-        // Convert buffer to stream and upload
+        // Convert buffer to stream and upload with better error handling
         const bufferStream = new (require('stream').Readable)();
         bufferStream.push(file.buffer);
         bufferStream.push(null);
+        // Handle stream errors
+        bufferStream.on('error', (err) => {
+            console.error('Buffer stream error:', err);
+            reject(err);
+        });
+        uploadStream.on('error', (err) => {
+            console.error('Upload stream error:', err);
+            reject(err);
+        });
         bufferStream.pipe(uploadStream);
     });
 };
@@ -55,7 +73,15 @@ exports.createOrder = (0, express_async_handler_1.default)(async (req, res, next
     }
     console.log('Create order request received with body:', JSON.stringify(req.body, null, 2));
     // Destructure the request body
-    const { creatorId, isUsername, packageType, packagePrice, platformFee, totalAmount, paymentMethod, specialInstructions, message, files, paymentStatus, } = req.body;
+    const { creatorId, isUsername, packageType, packagePrice, platformFee, totalAmount, paymentMethod, specialInstructions, message, files, paymentStatus, 
+    // Quote request fields
+    quoteRequestId, quoteAmount, quotePromotionType, isCustomQuoteRequest, 
+    // Promotion fields
+    promotionId, promotionTitle, isPromotionOrder, promotionData, applicationId, pendingAccept, 
+    // Package information
+    packageName, packageDetails, packageDeliveryDays, packageRevisions, deliverables, 
+    // Offer fields
+    offerId, conversationId, isFromOffer, offerData, } = req.body;
     // Validate required fields
     const missingFields = [];
     if (!creatorId)
@@ -144,7 +170,7 @@ exports.createOrder = (0, express_async_handler_1.default)(async (req, res, next
             throw new Error(`Invalid payment method. Must be one of: ${validPaymentMethods.join(', ')}`);
         }
         // Validate package type
-        const validPackageTypes = ['basic', 'standard', 'premium'];
+        const validPackageTypes = ['basic', 'standard', 'premium', 'promotion', 'offer'];
         const normalizedPackageType = packageType.toLowerCase();
         if (!validPackageTypes.includes(normalizedPackageType)) {
             console.log(`Invalid package type: ${packageType}. Acceptable values: ${validPackageTypes.join(', ')}`);
@@ -160,25 +186,26 @@ exports.createOrder = (0, express_async_handler_1.default)(async (req, res, next
             });
         }
         // Create order data
-        const orderData = {
-            user: user._id,
-            creator: creatorObjectId,
-            client: user._id,
-            clientName: user.fullName || user.username || 'Client',
-            service: packageType,
-            amount: Number(totalAmount),
-            packageType: normalizedPackageType,
-            packagePrice: Number(packagePrice),
-            platformFee: Number(platformFee),
-            totalAmount: Number(totalAmount),
-            paymentMethod: normalizedPaymentMethod,
-            specialInstructions: specialInstructions || '',
-            message: message || '',
-            files: fileUrls,
-            isPaid: paymentStatus === 'completed', // Mark as paid if payment was successful
-            paidAt: paymentStatus === 'completed' ? new Date() : undefined,
-            status: paymentStatus === 'failed' ? 'cancelled' : 'pending',
-        };
+        const orderData = Object.assign(Object.assign(Object.assign(Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({ user: user._id, creator: creatorObjectId, client: user._id, clientName: user.fullName || user.username || 'Client', 
+            // Set service field to "Custom Quote Request" if this is a custom quote request, otherwise use packageType
+            service: isCustomQuoteRequest ? 'Custom Quote Request' : packageType, amount: Number(totalAmount), packageType: normalizedPackageType, packagePrice: Number(packagePrice), platformFee: Number(platformFee), totalAmount: Number(totalAmount), paymentMethod: normalizedPaymentMethod, specialInstructions: specialInstructions || '', message: message || '', files: fileUrls, isPaid: paymentStatus === 'completed', paidAt: paymentStatus === 'completed' ? new Date() : undefined, status: paymentStatus === 'failed' ? 'cancelled' : 'pending' }, (isCustomQuoteRequest && {
+            quoteRequestId,
+            quoteAmount,
+            quotePromotionType,
+            isCustomQuoteRequest
+        })), (isPromotionOrder && {
+            promotionId,
+            promotionTitle,
+            isPromotionOrder,
+            promotionData,
+            applicationId,
+            pendingAccept
+        })), (packageName && { packageName })), (packageDetails && { packageDetails })), (packageDeliveryDays && { packageDeliveryDays })), (packageRevisions && { packageRevisions })), (deliverables && { deliverables })), (isFromOffer && {
+            offerId,
+            conversationId,
+            isFromOffer,
+            offerData
+        }));
         console.log('Creating order with data:', JSON.stringify(orderData, null, 2));
         // Create new order in the database
         const order = await Order_1.default.create(orderData);
@@ -225,6 +252,23 @@ exports.createOrder = (0, express_async_handler_1.default)(async (req, res, next
             transactionId: payment.transactionId,
             status: payment.status
         });
+        // Store payment information in the order document
+        await Order_1.default.findByIdAndUpdate(order._id, {
+            $set: {
+                paymentId: payment._id,
+                // Store payment information directly in order
+                paymentTransactionId: payment.transactionId,
+                paymentStatus: payment.status,
+                paymentMethod: payment.paymentMethod,
+                paymentDetails: payment.paymentDetails,
+                paymentDate: payment.paymentDate || new Date()
+            }
+        });
+        console.log('Payment information stored in order:', {
+            orderId: order._id,
+            paymentId: payment._id,
+            transactionId: payment.transactionId
+        });
         // Return success response with created order data
         res.status(201).json({
             success: true,
@@ -244,7 +288,12 @@ exports.createOrder = (0, express_async_handler_1.default)(async (req, res, next
                 orderDate: order.createdAt,
                 status: order.status,
                 paymentId: payment._id,
-                transactionId: payment.transactionId
+                transactionId: payment.transactionId,
+                // Include payment information from order
+                paymentTransactionId: payment.transactionId,
+                paymentStatus: payment.status,
+                paymentDetails: payment.paymentDetails,
+                paymentDate: payment.paymentDate || new Date()
             }
         });
         // Create notification for the creator about new order
@@ -853,6 +902,158 @@ exports.getBrandOrders = (0, express_async_handler_1.default)(async (req, res) =
     });
 });
 /**
+ * @desc    Cancel order and process refund
+ * @route   POST /api/orders/:orderId/cancel
+ * @access  Private
+ */
+exports.cancelOrder = (0, express_async_handler_1.default)(async (req, res) => {
+    var _a, _b, _c;
+    const { orderId } = req.params;
+    const { reason, amount, method, notes } = req.body;
+    const authenticatedReq = req;
+    try {
+        console.log('Cancel order request:', { orderId, reason, amount, method, notes, userId: (_a = authenticatedReq.user) === null || _a === void 0 ? void 0 : _a._id });
+        // Validate input - only reason is required for basic cancellation
+        if (!reason) {
+            res.status(400).json({
+                success: false,
+                message: 'Cancellation reason is required'
+            });
+            return;
+        }
+        // Find the order
+        const order = await Order_1.default.findById(orderId)
+            .populate('creator', 'name fullName username email')
+            .populate('client', 'name fullName username email');
+        if (!order) {
+            res.status(404).json({
+                success: false,
+                message: 'Order not found'
+            });
+            return;
+        }
+        // Check if order can be cancelled
+        if (order.status === 'cancelled' || order.status === 'completed') {
+            res.status(400).json({
+                success: false,
+                message: `Order cannot be cancelled. Current status: ${order.status}`
+            });
+            return;
+        }
+        // Validate refund amount if provided
+        const maxRefundAmount = order.totalAmount || order.amount;
+        const refundAmount = amount || maxRefundAmount; // Use provided amount or full order amount
+        if (amount && amount > maxRefundAmount) {
+            res.status(400).json({
+                success: false,
+                message: `Refund amount cannot exceed order amount of ₹${maxRefundAmount}`
+            });
+            return;
+        }
+        // Update order status
+        order.status = 'cancelled';
+        order.statusHistory.push({
+            status: 'cancelled',
+            date: new Date()
+        });
+        // Add refund information to order
+        const refundInfo = {
+            reason,
+            amount: refundAmount,
+            method: method || 'original_payment',
+            notes: notes || reason, // Use reason as notes if no notes provided
+            processedAt: new Date(),
+            processedBy: (_b = authenticatedReq.user) === null || _b === void 0 ? void 0 : _b._id
+        };
+        // Add refund info to order (we'll need to update the Order model)
+        order.refundInfo = refundInfo;
+        await order.save();
+        // Create notification for creator
+        if (order.creator) {
+            const creatorNotification = new Notification_1.default({
+                user: order.creator._id,
+                type: 'order_cancelled',
+                title: 'Order Cancelled',
+                message: `Your order #${order.orderID} has been cancelled by the client. Reason: ${reason}`,
+                data: {
+                    orderId: order._id,
+                    orderNumber: order.orderID,
+                    reason: reason
+                }
+            });
+            await creatorNotification.save();
+            // Send real-time notification
+            const io = (0, sockets_1.getIO)();
+            if (io) {
+                io.to(order.creator._id.toString()).emit('notification', {
+                    type: 'order_cancelled',
+                    title: 'Order Cancelled',
+                    message: `Your order #${order.orderID} has been cancelled by the client. Reason: ${reason}`,
+                    data: {
+                        orderId: order._id,
+                        orderNumber: order.orderID,
+                        reason: reason
+                    }
+                });
+            }
+        }
+        // Create notification for client
+        if (order.client) {
+            const clientNotification = new Notification_1.default({
+                user: order.client._id,
+                type: 'order_cancelled',
+                title: 'Order Cancellation Confirmed',
+                message: `Your order #${order.orderID} has been cancelled. Refund of ₹${amount} will be processed via ${method}.`,
+                data: {
+                    orderId: order._id,
+                    orderNumber: order.orderID,
+                    refundAmount: amount,
+                    refundMethod: method
+                }
+            });
+            await clientNotification.save();
+            // Send real-time notification
+            const io = (0, sockets_1.getIO)();
+            if (io) {
+                io.to(order.client._id.toString()).emit('notification', {
+                    type: 'order_cancelled',
+                    title: 'Order Cancellation Confirmed',
+                    message: `Your order #${order.orderID} has been cancelled. Refund of ₹${amount} will be processed via ${method}.`,
+                    data: {
+                        orderId: order._id,
+                        orderNumber: order.orderID,
+                        refundAmount: amount,
+                        refundMethod: method
+                    }
+                });
+            }
+        }
+        res.json({
+            success: true,
+            message: 'Order cancelled successfully',
+            data: {
+                orderId: order._id,
+                orderNumber: order.orderID,
+                status: order.status,
+                refundInfo: refundInfo
+            }
+        });
+    }
+    catch (error) {
+        console.error('Error cancelling order:', error);
+        console.error('Error details:', {
+            message: error instanceof Error ? error.message : 'Unknown error',
+            stack: error instanceof Error ? error.stack : undefined,
+            orderId,
+            userId: (_c = authenticatedReq.user) === null || _c === void 0 ? void 0 : _c._id
+        });
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error while cancelling order'
+        });
+    }
+});
+/**
  * @desc    Creator submits work for client approval
  * @route   PUT /api/orders/:orderId/submit-work
  * @access  Private/Creator
@@ -861,7 +1062,7 @@ exports.submitWorkForApproval = (0, express_async_handler_1.default)(async (req,
     try {
         const creatorId = req.user._id;
         const { orderId } = req.params;
-        const { description } = req.body;
+        const { title, description } = req.body;
         const files = req.files;
         // Find the order
         const order = await Order_1.default.findOne({ _id: orderId, creator: creatorId })
@@ -874,27 +1075,38 @@ exports.submitWorkForApproval = (0, express_async_handler_1.default)(async (req,
             res.status(400);
             throw new Error(`Order status is ${order.status}. Work can only be submitted for orders in_progress.`);
         }
+        if (!title || !title.trim()) {
+            res.status(400);
+            throw new Error('Please provide a title for your work submission.');
+        }
         if (!description && (!files || files.length === 0)) {
             res.status(400);
             throw new Error('Please provide a description or upload files.');
         }
-        // Upload files to Cloudinary and create file information array
+        // Upload files to Cloudinary concurrently for better performance
         const fileInfo = [];
         if (files && files.length > 0) {
-            for (const file of files) {
-                try {
+            console.log(`Starting upload of ${files.length} files to Cloudinary...`);
+            try {
+                // Upload all files concurrently instead of sequentially
+                const uploadPromises = files.map(async (file) => {
+                    console.log(`Uploading file: ${file.originalname} (${file.size} bytes)`);
                     const cloudinaryUrl = await uploadToCloudinary(file, orderId);
-                    fileInfo.push({
+                    return {
                         filename: file.originalname,
                         mimetype: file.mimetype,
                         size: file.size,
-                        path: cloudinaryUrl // Store Cloudinary URL instead of local path
-                    });
-                }
-                catch (uploadError) {
-                    console.error('Error uploading file to Cloudinary:', uploadError);
-                    throw new Error(`Failed to upload file ${file.originalname}: ${uploadError.message || 'Unknown error'}`);
-                }
+                        path: cloudinaryUrl
+                    };
+                });
+                // Wait for all uploads to complete
+                const uploadResults = await Promise.all(uploadPromises);
+                fileInfo.push(...uploadResults);
+                console.log(`Successfully uploaded ${fileInfo.length} files to Cloudinary`);
+            }
+            catch (uploadError) {
+                console.error('Error uploading files to Cloudinary:', uploadError);
+                throw new Error(`Failed to upload files: ${uploadError.message || 'Unknown error'}`);
             }
         }
         // Create new work submission
@@ -902,6 +1114,7 @@ exports.submitWorkForApproval = (0, express_async_handler_1.default)(async (req,
             order: orderId,
             creator: creatorId,
             client: order.client._id,
+            title: title,
             files: fileInfo,
             description: description || '',
             submissionDate: new Date(),
@@ -1078,6 +1291,46 @@ exports.exportBrandCreatorInteractions = (0, express_async_handler_1.default)(as
         return;
     }
 });
+// @desc    Get orders by quote request ID
+// @route   GET /api/orders/by-quote-request/:quoteRequestId
+// @access  Private
+exports.getOrdersByQuoteRequestId = (0, express_async_handler_1.default)(async (req, res) => {
+    try {
+        const { quoteRequestId } = req.params;
+        if (!quoteRequestId) {
+            res.status(400).json({
+                success: false,
+                message: 'Quote request ID is required'
+            });
+            return;
+        }
+        const orders = await Order_1.default.find({ quoteRequestId })
+            .populate({
+            path: 'user',
+            select: 'name fullName username email',
+            model: 'User'
+        })
+            .populate({
+            path: 'creator',
+            select: 'name fullName username email',
+            model: 'User'
+        })
+            .sort({ createdAt: -1 });
+        res.json({
+            success: true,
+            count: orders.length,
+            data: orders
+        });
+    }
+    catch (error) {
+        console.error('Error fetching orders by quote request ID:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch orders',
+            error: error.message
+        });
+    }
+});
 exports.default = {
     getOrders: exports.getOrders,
     getOrderById: exports.getOrderById,
@@ -1089,7 +1342,9 @@ exports.default = {
     updateOrderToPaid: exports.updateOrderToPaid,
     completeOrder: exports.completeOrder,
     getBrandOrders: exports.getBrandOrders,
+    cancelOrder: exports.cancelOrder,
     submitWorkForApproval: exports.submitWorkForApproval,
     createTestOrder: exports.createTestOrder,
-    exportBrandCreatorInteractions: exports.exportBrandCreatorInteractions
+    exportBrandCreatorInteractions: exports.exportBrandCreatorInteractions,
+    getOrdersByQuoteRequestId: exports.getOrdersByQuoteRequestId
 };

@@ -8,10 +8,14 @@ const CreatorVerification_1 = __importDefault(require("../models/CreatorVerifica
 const BrandVerification_1 = __importDefault(require("../models/BrandVerification"));
 const getAllVerificationDocuments = async (req, res) => {
     try {
+        const { creatorId } = req.query;
+        // Build query filters
+        const creatorFilter = creatorId ? { userId: creatorId } : {};
+        const brandFilter = {}; // We don't filter brands by creatorId
         // Fetch creators
-        const creatorDocs = await CreatorVerification_1.default.find().populate('userId', 'fullName email username avatar role phone');
+        const creatorDocs = await CreatorVerification_1.default.find(creatorFilter).populate('userId', 'fullName email username avatar role phone');
         // Fetch brands
-        const brandDocs = await BrandVerification_1.default.find().populate('userId', 'fullName email username avatar role phone');
+        const brandDocs = await BrandVerification_1.default.find(brandFilter).populate('userId', 'fullName email username avatar role phone');
         // Map to unified format
         const docs = [];
         function getOwner(userId) {
@@ -86,8 +90,8 @@ exports.getAllVerificationDocuments = getAllVerificationDocuments;
 const updateVerificationDocumentStatus = async (req, res) => {
     try {
         const { id } = req.params;
-        const { status } = req.body; // 'verified' or 'rejected'
-        if (!['verified', 'rejected'].includes(status)) {
+        const { status } = req.body; // 'verified', 'rejected', 'blocked', or 'pending'
+        if (!['verified', 'rejected', 'blocked', 'pending'].includes(status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
         // Parse id to get the type and field

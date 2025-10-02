@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import CustomQuoteRequest, { ICustomQuoteRequest } from '../models/CustomQuoteRequest';
 import User from '../models/User'; // Assuming User model is available for creatorId
 import Notification from '../models/Notification';
+import Order from '../models/Order';
 import { getIO } from '../sockets';
 import { Types } from 'mongoose';
 
@@ -13,6 +14,8 @@ class CustomQuoteRequestController {
    */
   public async createCustomQuoteRequest(req: Request, res: Response): Promise<Response> {
     try {
+      console.log('Custom quote request received:', JSON.stringify(req.body, null, 2));
+      
       // Ensure the requesting user is a brand
       if (req.user?.role !== 'brand') {
         return res.status(403).json({ message: 'Access denied. Only brands can request custom quotes.' });
@@ -20,8 +23,9 @@ class CustomQuoteRequestController {
 
       const {
         creatorId,
-        promotionType,
+        features,
         campaignObjective,
+        promotionType,
         platformPreference,
         contentFormat,
         contentGuidelines,
@@ -34,9 +38,33 @@ class CustomQuoteRequestController {
         eventDetails
       } = req.body;
 
-      // Basic validation
-      if (!creatorId || !promotionType || !campaignObjective || !contentGuidelines || !timeline || !budget) {
-        return res.status(400).json({ message: 'Missing required fields.' });
+      // Simplified validation - only check essential fields from the popup
+      console.log('Validation check:');
+      console.log('- creatorId:', creatorId);
+      console.log('- features:', features, 'length:', features?.length);
+      console.log('- campaignObjective:', campaignObjective);
+      console.log('- contentGuidelines:', contentGuidelines);
+      console.log('- timeline:', timeline);
+      console.log('- budget:', budget);
+      
+      // Only validate the essential fields that are actually in the popup
+      if (!creatorId) {
+        return res.status(400).json({ message: 'Missing required field: creatorId' });
+      }
+      if (!features || features.length === 0) {
+        return res.status(400).json({ message: 'Missing required field: features (must have at least one feature)' });
+      }
+      if (!contentGuidelines || contentGuidelines.trim() === '') {
+        return res.status(400).json({ message: 'Missing required field: contentGuidelines' });
+      }
+      if (!timeline || !timeline.startDate || !timeline.endDate) {
+        return res.status(400).json({ message: 'Missing required field: timeline (startDate and endDate required)' });
+      }
+      if (!budget || budget.min === undefined || budget.max === undefined) {
+        return res.status(400).json({ message: 'Missing required field: budget (min and max required)' });
+      }
+      if (isNaN(budget.min) || isNaN(budget.max)) {
+        return res.status(400).json({ message: 'Budget min and max must be valid numbers.' });
       }
 
       // Validate private event data if isPrivateEvent is true
@@ -56,8 +84,9 @@ class CustomQuoteRequestController {
       const newRequest: ICustomQuoteRequest = new CustomQuoteRequest({
         requesterId: req.user._id, // ID of the logged-in brand user
         creatorId,
-        promotionType,
-        campaignObjective,
+        features: features || [],
+        campaignObjective: campaignObjective || 'Brand Awareness', // Default value
+        promotionType: promotionType || 'Sponsored Content', // Default value
         platformPreference: platformPreference || [],
         contentFormat: contentFormat || [],
         contentGuidelines,
@@ -200,9 +229,42 @@ class CustomQuoteRequestController {
         return res.status(403).json({ message: 'Unauthorized to view these requests.' });
       }
 
-      const requests = await CustomQuoteRequest.find({ requesterId: brandId }).populate('creatorId', 'fullName username avatar');
+      const requests = await CustomQuoteRequest.find({ requesterId: brandId })
+        .populate('creatorId', 'fullName username avatar')
+        .sort({ createdAt: -1 });
 
-      return res.status(200).json({ message: 'Custom quote requests fetched successfully.', data: requests });
+      // Fetch payment status from orders for each request
+      const requestsWithPaymentStatus = await Promise.all(
+        requests.map(async (request) => {
+          try {
+            // Find orders related to this custom quote request
+            const orders = await Order.find({
+              creator: request.creatorId,
+              isCustomQuoteRequest: true,
+              quoteRequestId: request._id.toString()
+            });
+
+            let paymentStatus = 'pending';
+            if (orders.length > 0) {
+              const order = orders[0];
+              paymentStatus = order.paymentStatus || 'pending';
+            }
+
+            return {
+              ...request.toObject(),
+              paymentStatus
+            };
+          } catch (error) {
+            console.error(`Error fetching payment status for request ${request._id}:`, error);
+            return {
+              ...request.toObject(),
+              paymentStatus: 'pending'
+            };
+          }
+        })
+      );
+
+      return res.status(200).json({ message: 'Custom quote requests fetched successfully.', data: requestsWithPaymentStatus });
     } catch (error) {
       console.error('Error fetching custom quote requests by brand:', error);
       return res.status(500).json({ message: 'Server error.' });
@@ -357,7 +419,36 @@ class CustomQuoteRequestController {
         return res.status(403).json({ message: 'Access denied to this request.' });
       }
 
-      return res.status(200).json({ message: 'Custom quote request fetched successfully.', data: request });
+      // Fetch payment status from orders
+      try {
+        const orders = await Order.find({
+          creator: request.creatorId,
+          isCustomQuoteRequest: true,
+          quoteRequestId: request._id.toString()
+        });
+
+        let paymentStatus = 'pending';
+        if (orders.length > 0) {
+          const order = orders[0];
+          paymentStatus = order.paymentStatus || 'pending';
+        }
+
+        const requestWithPaymentStatus = {
+          ...request.toObject(),
+          paymentStatus
+        };
+
+        return res.status(200).json({ message: 'Custom quote request fetched successfully.', data: requestWithPaymentStatus });
+      } catch (paymentError) {
+        console.error(`Error fetching payment status for request ${request._id}:`, paymentError);
+        return res.status(200).json({ 
+          message: 'Custom quote request fetched successfully.', 
+          data: {
+            ...request.toObject(),
+            paymentStatus: 'pending'
+          }
+        });
+      }
     } catch (error) {
       console.error('Error fetching custom quote request by ID:', error);
       return res.status(500).json({ message: 'Server error.' });
@@ -385,11 +476,43 @@ class CustomQuoteRequestController {
 
       console.log(`Found ${requests.length} quote requests for creator ${creatorId}`);
 
-      // Return the full request object as-is (with populated requesterId)
+      // Fetch payment status from orders for each request
+      const requestsWithPaymentStatus = await Promise.all(
+        requests.map(async (request) => {
+          try {
+            // Find orders related to this custom quote request
+            const orders = await Order.find({
+              creator: creatorId,
+              isCustomQuoteRequest: true,
+              quoteRequestId: request._id.toString()
+            });
+
+            let paymentStatus = 'pending';
+            if (orders.length > 0) {
+              // Get payment status from the first order
+              const order = orders[0];
+              paymentStatus = order.paymentStatus || 'pending';
+            }
+
+            return {
+              ...request.toObject(),
+              paymentStatus
+            };
+          } catch (error) {
+            console.error(`Error fetching payment status for request ${request._id}:`, error);
+            return {
+              ...request.toObject(),
+              paymentStatus: 'pending'
+            };
+          }
+        })
+      );
+
+      // Return the full request object with payment status
       return res.status(200).json({ 
         success: true,
         message: 'Quote requests fetched successfully.', 
-        data: requests 
+        data: requestsWithPaymentStatus 
       });
     } catch (error) {
       console.error('Error fetching quote requests for current creator:', error);

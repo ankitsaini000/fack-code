@@ -64,4 +64,8 @@ router.post('/razorpay/order', authMiddleware_1.protect, paymentController.creat
 // @desc    Verify Razorpay payment signature
 // @access  Private
 router.post('/razorpay/verify', authMiddleware_1.protect, paymentController.verifyRazorpayPayment);
+// Refund via payments (admin)
+router.post('/:id/refund', authMiddleware_1.protect, authMiddleware_1.adminOnly, paymentController.processRefund);
+// Admin: Get all payments for a specific brand
+router.get('/admin/brand/:brandId', authMiddleware_1.protect, authMiddleware_1.adminOnly, paymentController.getPaymentsByBrandId);
 exports.default = router;

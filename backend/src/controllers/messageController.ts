@@ -220,7 +220,7 @@ export const getConversationMessages = asyncHandler(async (req: Request, res: Re
     conversation: conversationId
   })
     .sort({ sentAt: 1 })
-    .populate('sender', 'fullName avatar');
+    .populate('sender', 'fullName avatar username email');
 
   res.json(messages);
 });
@@ -392,8 +392,8 @@ export const getMessages = async (req: Request, res: Response) => {
       .sort({ sentAt: -1 })
       .skip(skip)
       .limit(limit)
-      .populate('sender', 'fullName avatar')
-      .populate('receiver', 'fullName avatar');
+      .populate('sender', 'fullName avatar username email')
+      .populate('receiver', 'fullName avatar username email');
 
     // Mark messages as read
     await Message.updateMany(
@@ -447,7 +447,7 @@ export const createConversation = async (req: Request, res: Response) => {
     });
 
     await conversation.save();
-    await conversation.populate('participants', 'fullName avatar');
+    await conversation.populate('participants', 'fullName avatar username');
 
     res.json(conversation);
   } catch (error) {

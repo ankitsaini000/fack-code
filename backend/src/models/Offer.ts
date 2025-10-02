@@ -14,7 +14,7 @@ export interface IOffer extends Document {
   deliverables: string[];
   terms: string;
   validUntil: Date;
-  status: 'pending' | 'accepted' | 'rejected' | 'expired' | 'countered';
+  status: 'pending' | 'accepted' | 'rejected' | 'expired' | 'countered' | 'done';
   counterOffer?: {
     price: number;
     deliveryTime: number;
@@ -22,6 +22,8 @@ export interface IOffer extends Document {
     terms: string;
     message: string;
   };
+  orderId?: string;
+  orderPlacedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -89,7 +91,7 @@ const OfferSchema: Schema = new Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'accepted', 'rejected', 'expired', 'countered'],
+    enum: ['pending', 'accepted', 'rejected', 'expired', 'countered', 'done'],
     default: 'pending'
   },
   counterOffer: {
@@ -98,6 +100,14 @@ const OfferSchema: Schema = new Schema({
     revisions: Number,
     terms: String,
     message: String
+  },
+  orderId: {
+    type: String,
+    default: null
+  },
+  orderPlacedAt: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: true

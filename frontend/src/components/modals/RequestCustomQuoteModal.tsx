@@ -22,7 +22,6 @@ interface Category {
   updatedAt: string;
 }
 
-const promotionTypes = ['Social Media Post', 'Video Integration', 'Event Appearance', 'Product Review', 'Sponsored Content', 'Giveaway', 'Other'];
 const platformPreferences = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Twitter', 'LinkedIn', 'Blog', 'Twitch', 'Other'];
 const currencies = ['₹', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY'];
 const eventTypes = ['Corporate Event', 'Product Launch', 'Conference', 'Workshop', 'Networking Event', 'Private Party', 'Other'];
@@ -42,7 +41,7 @@ export default function RequestCustomQuoteModal({
   const [categoriesLoading, setCategoriesLoading] = useState(true);
 
   const [formData, setFormData] = useState({
-    promotionType: '',
+    features: [] as string[],
     campaignObjective: 'Brand Awareness', // Default value since backend requires it
     category: '',
     platformPreference: [] as string[],
@@ -81,8 +80,8 @@ export default function RequestCustomQuoteModal({
   useEffect(() => {
     // Calculate progress based on filled required fields
     let filled = 0;
-    let total = 4; // Promotion, Guidelines, Timeline, Budget
-    if (formData.promotionType) filled++;
+    let total = 4; // Features, Guidelines, Timeline, Budget
+    if (formData.features.length > 0) filled++;
     if (formData.contentGuidelines) filled++;
     if (formData.timeline.startDate && formData.timeline.endDate) filled++;
     if (formData.budget.min && formData.budget.max) filled++;
@@ -160,6 +159,25 @@ export default function RequestCustomQuoteModal({
     }));
   };
 
+  const handleFeatureAdd = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const input = e.target as HTMLInputElement;
+      const feature = input.value.trim();
+      if (feature && !formData.features.includes(feature)) {
+        setFormData((prev) => ({ ...prev, features: [...prev.features, feature] }));
+        input.value = '';
+      }
+    }
+  };
+
+  const handleFeatureRemove = (featureToRemove: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      features: prev.features.filter((feature) => feature !== featureToRemove),
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -180,6 +198,55 @@ export default function RequestCustomQuoteModal({
         return;
       }
 
+      // Validate required fields
+      console.log('Frontend validation check:');
+      console.log('- features length:', formData.features.length);
+      console.log('- contentGuidelines:', formData.contentGuidelines);
+      console.log('- timeline.startDate:', formData.timeline.startDate);
+      console.log('- timeline.endDate:', formData.timeline.endDate);
+      console.log('- budget.min:', formData.budget.min);
+      console.log('- budget.max:', formData.budget.max);
+      
+      if (formData.features.length === 0) {
+        toast.error('Please add at least one feature for your campaign.');
+        setLoading(false);
+        return;
+      }
+      
+      if (!formData.contentGuidelines.trim()) {
+        toast.error('Please provide content guidelines.');
+        setLoading(false);
+        return;
+      }
+      
+      if (!formData.timeline.startDate || !formData.timeline.endDate) {
+        toast.error('Please select both start and end dates for your campaign.');
+        setLoading(false);
+        return;
+      }
+      
+      if (!formData.budget.min || !formData.budget.max) {
+        toast.error('Please provide both minimum and maximum budget amounts.');
+        setLoading(false);
+        return;
+      }
+      
+      // Validate budget values are valid numbers
+      const minBudget = parseFloat(formData.budget.min as string);
+      const maxBudget = parseFloat(formData.budget.max as string);
+      
+      if (isNaN(minBudget) || isNaN(maxBudget)) {
+        toast.error('Please enter valid numbers for budget amounts.');
+        setLoading(false);
+        return;
+      }
+      
+      if (minBudget >= maxBudget) {
+        toast.error('Maximum budget must be greater than minimum budget.');
+        setLoading(false);
+        return;
+      }
+
       // Validate private event data if isPrivateEvent is true
       if (formData.isPrivateEvent) {
         if (!formData.eventDetails.eventName || !formData.eventDetails.eventType || 
@@ -193,10 +260,11 @@ export default function RequestCustomQuoteModal({
 
       const requestBody = {
         creatorId,
-        promotionType: formData.promotionType,
+        promotionType: formData.features.length > 0 ? formData.features.join(', ') : 'Custom Features', // Send all features as comma-separated string
+        features: formData.features, // Keep features array for future use
         campaignObjective: formData.campaignObjective,
-        category: formData.category,
         platformPreference: formData.platformPreference,
+        contentFormat: [], // Default empty array since not collected in form
         contentGuidelines: formData.contentGuidelines,
         attachments: formData.attachments,
         audienceTargeting: {
@@ -210,8 +278,8 @@ export default function RequestCustomQuoteModal({
           deliveryDeadlines: ''
         },
         budget: {
-          min: parseFloat(formData.budget.min as string),
-          max: parseFloat(formData.budget.max as string),
+          min: minBudget,
+          max: maxBudget,
           currency: 'INR',
           compensationDetails: ''
         },
@@ -229,6 +297,13 @@ export default function RequestCustomQuoteModal({
       };
 
       console.log('Sending request with data:', requestBody); // Debug log
+      console.log('Features array:', formData.features);
+      console.log('Timeline data:', formData.timeline);
+      console.log('Budget data:', formData.budget);
+      console.log('Full form data:', formData);
+      console.log('Request URL:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api'}/custom-quotes`);
+      console.log('Request body keys:', Object.keys(requestBody));
+      console.log('Request body values:', Object.values(requestBody));
 
       const response = await axios.post(
         `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api'}/custom-quotes`,
@@ -248,9 +323,12 @@ export default function RequestCustomQuoteModal({
       onClose();
     } catch (err: any) {
       console.error('Error sending custom quote request:', err);
+      console.error('Error response:', err.response?.data);
+      console.error('Error status:', err.response?.status);
+      console.error('Error headers:', err.response?.headers);
       const errorMessage = err.response?.data?.message || 'Failed to send custom quote request.';
       setError(errorMessage);
-      toast.error(errorMessage);
+      toast.error(`Error: ${errorMessage}`);
     } finally {
       setLoading(false);
     }
@@ -288,29 +366,48 @@ export default function RequestCustomQuoteModal({
           </button>
         </div>
         <form onSubmit={handleSubmit} className="p-3 sm:p-6 md:p-10 space-y-6 sm:space-y-8 md:space-y-10">
-          {/* 1. Campaign Details */}
+          {/* 1. Campaign Features */}
           <div>
             <div className="flex items-center gap-2 mb-3 sm:mb-4">
               <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-sm sm:text-lg">1</span>
-              <span className="font-semibold text-sm sm:text-lg text-purple-700 flex items-center gap-1">Campaign Details <span title='What is the main goal and type of this campaign?'><Info className="w-3 h-3 sm:w-4 sm:h-4 text-purple-400" /></span></span>
+              <span className="font-semibold text-sm sm:text-lg text-purple-700 flex items-center gap-1">Campaign Features <span title='What specific features do you want in this campaign?'><Info className="w-3 h-3 sm:w-4 sm:h-4 text-purple-400" /></span></span>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:gap-6">
-              <div className="relative">
-                <select
-                  id="promotionType"
-                  name="promotionType"
-                  value={formData.promotionType}
-                  onChange={handleInputChange}
-                  required
-                  className="peer block w-full border border-gray-300 rounded-lg sm:rounded-xl shadow-sm py-2.5 sm:py-3 px-3 sm:px-4 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-500 text-sm sm:text-base bg-gray-50 transition-all"
+            <div className="space-y-4">
+              <div className="flex items-center space-x-2 sm:space-x-3">
+                <input
+                  type="text"
+                  id="featureInput"
+                  placeholder="Add a feature (e.g., Video editing, Logo integration, Brand mentions)"
+                  onKeyDown={handleFeatureAdd}
+                  className="flex-1 border border-gray-300 rounded-lg sm:rounded-xl shadow-sm py-2 sm:py-2.5 px-3 sm:px-4 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-500 text-sm sm:text-base bg-gray-50"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const input = document.getElementById('featureInput') as HTMLInputElement;
+                    const feature = input.value.trim();
+                    if (feature && !formData.features.includes(feature)) {
+                      setFormData((prev) => ({ ...prev, features: [...prev.features, feature] }));
+                      input.value = '';
+                    }
+                  }}
+                  className="p-2 sm:p-2.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg sm:rounded-xl hover:from-purple-600 hover:to-pink-600 transition-colors shadow-md"
+                  title="Add feature"
                 >
-                  <option value="" disabled>Select Promotion Type</option>
-                  {promotionTypes.map((type) => (
-                    <option key={type} value={type}>{type}</option>
-                  ))}
-                </select>
-                <label htmlFor="promotionType" className="absolute left-3 sm:left-4 -top-2.5 sm:-top-3.5 bg-white px-1 text-xs text-purple-600 font-semibold transition-all peer-focus:-top-2.5 sm:peer-focus:-top-3.5 peer-focus:text-purple-700 peer-placeholder-shown:top-2.5 sm:peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-gray-400 pointer-events-none">Promotion Type *</label>
+                  <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
               </div>
+              <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                {formData.features.map((feature, index) => (
+                  <span key={index} className="inline-flex items-center px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-xs sm:text-sm font-medium bg-purple-100 text-purple-800 border border-purple-200 shadow-sm">
+                    {feature}
+                    <button type="button" onClick={() => handleFeatureRemove(feature)} className="ml-1.5 sm:ml-2 -mr-1 text-purple-500 hover:text-purple-700 p-0.5 rounded-full hover:bg-purple-200 transition-colors">
+                      <X className="w-3 h-3 sm:w-4 sm:h-4" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500">Add specific features you want included in your campaign (e.g., video editing, logo integration, brand mentions, etc.)</p>
             </div>
             {/* Category Selection */}
             <div className="mt-4 sm:mt-6">

@@ -316,7 +316,7 @@ export default function BrandOrders({ setSelectedOrder, setShowOrderDetail }: Br
               <tr>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
                   onClick={() => handleSort('_id')}
                 >
                   <div className="flex items-center">
@@ -328,7 +328,7 @@ export default function BrandOrders({ setSelectedOrder, setShowOrderDetail }: Br
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
                   onClick={() => handleSort('creator')}
                 >
                   <div className="flex items-center">
@@ -340,13 +340,13 @@ export default function BrandOrders({ setSelectedOrder, setShowOrderDetail }: Br
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
                 >
                   Package
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
                   onClick={() => handleSort('createdAt')} 
                 >
                   <div className="flex items-center">
@@ -358,13 +358,13 @@ export default function BrandOrders({ setSelectedOrder, setShowOrderDetail }: Br
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
                 >
                   Delivery Date
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer"
                   onClick={() => handleSort('totalAmount')} 
                 >
                   <div className="flex items-center">
@@ -376,17 +376,17 @@ export default function BrandOrders({ setSelectedOrder, setShowOrderDetail }: Br
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
                 >
                   Status
                 </th>
                 <th 
                   scope="col" 
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
                 >
                   Payment Status
                 </th>
-                <th scope="col" className="relative px-6 py-3">
+                <th scope="col" className="relative px-3 py-3 w-32 min-w-[8rem]">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -394,58 +394,58 @@ export default function BrandOrders({ setSelectedOrder, setShowOrderDetail }: Br
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedOrders.map((order) => (
                 <tr key={order._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => handleViewOrderDetails(order)}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                     <div className="flex items-center">
-                      <span className="font-mono text-xs mr-2">{order._id}</span>
+                      <span className="font-mono text-xs mr-2 truncate max-w-[120px]">{order._id}</span>
                       <button 
                         onClick={(event) => copyOrderId(event, order._id)}
-                        className="ml-2 text-gray-400 hover:text-purple-600 transition-colors"
+                        className="ml-2 text-gray-400 hover:text-purple-600 transition-colors flex-shrink-0"
                         title="Copy Order ID"
                       >
                         {copying === order._id ? <Check className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
                       </button>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <img 
-                        className="h-8 w-8 rounded-full mr-2"
+                        className="h-8 w-8 rounded-full mr-2 flex-shrink-0"
                         src={order.creatorImage || '/avatars/placeholder.svg'}
                         alt={order.creatorName || 'Creator'} 
                       />
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">{order.creatorName || 'N/A'}</p>
-                        <p className="text-xs text-gray-500">@{order.creatorUsername || 'N/A'}</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-900 truncate">{order.creatorName || 'N/A'}</p>
+                        <p className="text-xs text-gray-500 truncate">@{order.creatorUsername || 'N/A'}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    <div className="capitalize">{order.packageName} ({order.packageType})</div>
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <div className="capitalize truncate max-w-[140px]">{order.packageName} ({order.packageType})</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-500">
                     {order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : 'N/A'} 
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-500">
                     {order.deliveryDate ? format(new Date(order.deliveryDate), 'MMM d, yyyy') : 'N/A'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900">
                     {formatCurrency(order.totalAmount)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>
                       {formatStatus(order.status)}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.paymentStatus)}`}>
                       {order.paymentStatus}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium w-32 min-w-[8rem]">
                     <div className="flex flex-col space-y-2">
                       <button 
                         onClick={() => handleViewOrderDetails(order)}
-                        className="text-purple-600 hover:text-purple-900"
+                        className="text-purple-600 hover:text-purple-900 whitespace-nowrap"
                       >
                         View Details
                       </button>

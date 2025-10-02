@@ -19,6 +19,7 @@ const paymentVerificationRoutes_1 = __importDefault(require("./routes/paymentVer
 const testRoutes_1 = __importDefault(require("./routes/testRoutes"));
 const contactInfoRoutesMinimal_1 = __importDefault(require("./routes/contactInfoRoutesMinimal"));
 const contactFormRoutes_1 = __importDefault(require("./routes/contactFormRoutes"));
+const cancelRequestRoutes_1 = __importDefault(require("./routes/cancelRequestRoutes"));
 const app = (0, express_1.default)();
 // Middleware
 app.use((0, cors_1.default)({
@@ -45,4 +46,6 @@ app.use('/api/contact-info', contactInfoRoutesMinimal_1.default);
 console.log('ContactInfo routes registered at /api/contact-info');
 app.use('/api/contact-form', contactFormRoutes_1.default);
 console.log('ContactForm routes registered at /api/contact-form');
+app.use('/api/cancel-requests', cancelRequestRoutes_1.default);
+console.log('CancelRequest routes registered at /api/cancel-requests');
 exports.default = app;

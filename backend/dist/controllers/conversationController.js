@@ -20,7 +20,7 @@ exports.getConversations = (0, express_async_handler_1.default)(async (req, res)
         participants: userId,
         deletedFor: { $ne: userId }
     })
-        .populate('participants', 'fullName email avatar')
+        .populate('participants', 'fullName email avatar username')
         .sort({ lastMessageAt: -1 });
     // Format the response to be more user-friendly
     const formattedConversations = conversations.map(convo => {
@@ -52,7 +52,7 @@ exports.getConversationById = (0, express_async_handler_1.default)(async (req, r
         _id: conversationId,
         participants: userId,
         deletedFor: { $ne: userId }
-    }).populate('participants', 'fullName email avatar');
+    }).populate('participants', 'fullName email avatar username');
     if (!conversation) {
         res.status(404);
         throw new Error('Conversation not found');
@@ -98,7 +98,7 @@ exports.createOrGetConversation = (0, express_async_handler_1.default)(async (re
     const existingConversation = await Conversation_1.default.findOne({
         participants: { $all: [userId, otherUserId] },
         deletedFor: { $ne: userId }
-    }).populate('participants', 'fullName email avatar');
+    }).populate('participants', 'fullName email avatar username');
     if (existingConversation) {
         // If conversation was deleted for other user, remove them from deletedFor
         if ((_a = existingConversation.deletedFor) === null || _a === void 0 ? void 0 : _a.some(id => id.toString() === otherUserId)) {

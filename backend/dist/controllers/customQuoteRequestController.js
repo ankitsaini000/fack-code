@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const CustomQuoteRequest_1 = __importDefault(require("../models/CustomQuoteRequest"));
 const User_1 = __importDefault(require("../models/User")); // Assuming User model is available for creatorId
 const Notification_1 = __importDefault(require("../models/Notification"));
+const Order_1 = __importDefault(require("../models/Order"));
 const sockets_1 = require("../sockets");
 const mongoose_1 = require("mongoose");
 class CustomQuoteRequestController {
@@ -17,14 +18,38 @@ class CustomQuoteRequestController {
     async createCustomQuoteRequest(req, res) {
         var _a, _b, _c;
         try {
+            console.log('Custom quote request received:', JSON.stringify(req.body, null, 2));
             // Ensure the requesting user is a brand
             if (((_a = req.user) === null || _a === void 0 ? void 0 : _a.role) !== 'brand') {
                 return res.status(403).json({ message: 'Access denied. Only brands can request custom quotes.' });
             }
-            const { creatorId, promotionType, campaignObjective, platformPreference, contentFormat, contentGuidelines, attachments, audienceTargeting, timeline, budget, additionalNotes, isPrivateEvent, eventDetails } = req.body;
-            // Basic validation
-            if (!creatorId || !promotionType || !campaignObjective || !contentGuidelines || !timeline || !budget) {
-                return res.status(400).json({ message: 'Missing required fields.' });
+            const { creatorId, features, campaignObjective, promotionType, platformPreference, contentFormat, contentGuidelines, attachments, audienceTargeting, timeline, budget, additionalNotes, isPrivateEvent, eventDetails } = req.body;
+            // Simplified validation - only check essential fields from the popup
+            console.log('Validation check:');
+            console.log('- creatorId:', creatorId);
+            console.log('- features:', features, 'length:', features === null || features === void 0 ? void 0 : features.length);
+            console.log('- campaignObjective:', campaignObjective);
+            console.log('- contentGuidelines:', contentGuidelines);
+            console.log('- timeline:', timeline);
+            console.log('- budget:', budget);
+            // Only validate the essential fields that are actually in the popup
+            if (!creatorId) {
+                return res.status(400).json({ message: 'Missing required field: creatorId' });
+            }
+            if (!features || features.length === 0) {
+                return res.status(400).json({ message: 'Missing required field: features (must have at least one feature)' });
+            }
+            if (!contentGuidelines || contentGuidelines.trim() === '') {
+                return res.status(400).json({ message: 'Missing required field: contentGuidelines' });
+            }
+            if (!timeline || !timeline.startDate || !timeline.endDate) {
+                return res.status(400).json({ message: 'Missing required field: timeline (startDate and endDate required)' });
+            }
+            if (!budget || budget.min === undefined || budget.max === undefined) {
+                return res.status(400).json({ message: 'Missing required field: budget (min and max required)' });
+            }
+            if (isNaN(budget.min) || isNaN(budget.max)) {
+                return res.status(400).json({ message: 'Budget min and max must be valid numbers.' });
             }
             // Validate private event data if isPrivateEvent is true
             if (isPrivateEvent) {
@@ -41,8 +66,9 @@ class CustomQuoteRequestController {
             const newRequest = new CustomQuoteRequest_1.default({
                 requesterId: req.user._id, // ID of the logged-in brand user
                 creatorId,
-                promotionType,
-                campaignObjective,
+                features: features || [],
+                campaignObjective: campaignObjective || 'Brand Awareness', // Default value
+                promotionType: promotionType || 'Sponsored Content', // Default value
                 platformPreference: platformPreference || [],
                 contentFormat: contentFormat || [],
                 contentGuidelines,
@@ -171,8 +197,31 @@ class CustomQuoteRequestController {
             if (req.user._id.toString() !== brandId) {
                 return res.status(403).json({ message: 'Unauthorized to view these requests.' });
             }
-            const requests = await CustomQuoteRequest_1.default.find({ requesterId: brandId }).populate('creatorId', 'fullName username avatar');
-            return res.status(200).json({ message: 'Custom quote requests fetched successfully.', data: requests });
+            const requests = await CustomQuoteRequest_1.default.find({ requesterId: brandId })
+                .populate('creatorId', 'fullName username avatar')
+                .sort({ createdAt: -1 });
+            // Fetch payment status from orders for each request
+            const requestsWithPaymentStatus = await Promise.all(requests.map(async (request) => {
+                try {
+                    // Find orders related to this custom quote request
+                    const orders = await Order_1.default.find({
+                        creator: request.creatorId,
+                        isCustomQuoteRequest: true,
+                        quoteRequestId: request._id.toString()
+                    });
+                    let paymentStatus = 'pending';
+                    if (orders.length > 0) {
+                        const order = orders[0];
+                        paymentStatus = order.paymentStatus || 'pending';
+                    }
+                    return Object.assign(Object.assign({}, request.toObject()), { paymentStatus });
+                }
+                catch (error) {
+                    console.error(`Error fetching payment status for request ${request._id}:`, error);
+                    return Object.assign(Object.assign({}, request.toObject()), { paymentStatus: 'pending' });
+                }
+            }));
+            return res.status(200).json({ message: 'Custom quote requests fetched successfully.', data: requestsWithPaymentStatus });
         }
         catch (error) {
             console.error('Error fetching custom quote requests by brand:', error);
@@ -311,7 +360,28 @@ class CustomQuoteRequestController {
             if (!isRequester && !isCreator && !isAdmin) {
                 return res.status(403).json({ message: 'Access denied to this request.' });
             }
-            return res.status(200).json({ message: 'Custom quote request fetched successfully.', data: request });
+            // Fetch payment status from orders
+            try {
+                const orders = await Order_1.default.find({
+                    creator: request.creatorId,
+                    isCustomQuoteRequest: true,
+                    quoteRequestId: request._id.toString()
+                });
+                let paymentStatus = 'pending';
+                if (orders.length > 0) {
+                    const order = orders[0];
+                    paymentStatus = order.paymentStatus || 'pending';
+                }
+                const requestWithPaymentStatus = Object.assign(Object.assign({}, request.toObject()), { paymentStatus });
+                return res.status(200).json({ message: 'Custom quote request fetched successfully.', data: requestWithPaymentStatus });
+            }
+            catch (paymentError) {
+                console.error(`Error fetching payment status for request ${request._id}:`, paymentError);
+                return res.status(200).json({
+                    message: 'Custom quote request fetched successfully.',
+                    data: Object.assign(Object.assign({}, request.toObject()), { paymentStatus: 'pending' })
+                });
+            }
         }
         catch (error) {
             console.error('Error fetching custom quote request by ID:', error);
@@ -336,11 +406,33 @@ class CustomQuoteRequestController {
                 .populate('requesterId', 'fullName email avatar username companyName')
                 .sort({ createdAt: -1 });
             console.log(`Found ${requests.length} quote requests for creator ${creatorId}`);
-            // Return the full request object as-is (with populated requesterId)
+            // Fetch payment status from orders for each request
+            const requestsWithPaymentStatus = await Promise.all(requests.map(async (request) => {
+                try {
+                    // Find orders related to this custom quote request
+                    const orders = await Order_1.default.find({
+                        creator: creatorId,
+                        isCustomQuoteRequest: true,
+                        quoteRequestId: request._id.toString()
+                    });
+                    let paymentStatus = 'pending';
+                    if (orders.length > 0) {
+                        // Get payment status from the first order
+                        const order = orders[0];
+                        paymentStatus = order.paymentStatus || 'pending';
+                    }
+                    return Object.assign(Object.assign({}, request.toObject()), { paymentStatus });
+                }
+                catch (error) {
+                    console.error(`Error fetching payment status for request ${request._id}:`, error);
+                    return Object.assign(Object.assign({}, request.toObject()), { paymentStatus: 'pending' });
+                }
+            }));
+            // Return the full request object with payment status
             return res.status(200).json({
                 success: true,
                 message: 'Quote requests fetched successfully.',
-                data: requests
+                data: requestsWithPaymentStatus
             });
         }
         catch (error) {

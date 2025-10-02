@@ -6,10 +6,16 @@ import { Types } from 'mongoose';
 
 export const getAllVerificationDocuments = async (req: Request, res: Response) => {
   try {
+    const { creatorId } = req.query;
+    
+    // Build query filters
+    const creatorFilter = creatorId ? { userId: creatorId } : {};
+    const brandFilter = {}; // We don't filter brands by creatorId
+    
     // Fetch creators
-    const creatorDocs = await CreatorVerification.find().populate('userId', 'fullName email username avatar role phone');
+    const creatorDocs = await CreatorVerification.find(creatorFilter).populate('userId', 'fullName email username avatar role phone');
     // Fetch brands
-    const brandDocs = await BrandVerification.find().populate('userId', 'fullName email username avatar role phone');
+    const brandDocs = await BrandVerification.find(brandFilter).populate('userId', 'fullName email username avatar role phone');
 
     // Map to unified format
     const docs: any[] = [];
@@ -86,8 +92,8 @@ export const getAllVerificationDocuments = async (req: Request, res: Response) =
 export const updateVerificationDocumentStatus = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status } = req.body; // 'verified' or 'rejected'
-    if (!['verified', 'rejected'].includes(status)) {
+    const { status } = req.body; // 'verified', 'rejected', 'blocked', or 'pending'
+    if (!['verified', 'rejected', 'blocked', 'pending'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
     // Parse id to get the type and field

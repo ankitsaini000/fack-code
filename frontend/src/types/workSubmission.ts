@@ -1,5 +1,6 @@
 export interface WorkSubmission {
   _id: string;
+  title?: string;
   order: {
     service: string;
     amount: number;
@@ -12,7 +13,8 @@ export interface WorkSubmission {
     filename: string;
     mimetype: string;
     size: number;
-    url: string;
+    url?: string;
+    path?: string;
   }>;
   approvalStatus: 'pending' | 'approved' | 'rejected';
   rejectionReason?: string;

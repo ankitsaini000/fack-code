@@ -84,6 +84,7 @@ const socialMediaPreferenceRoutes_1 = __importDefault(require("./routes/socialMe
 const creatorBankAccountRoutes_1 = __importDefault(require("./routes/creatorBankAccountRoutes"));
 const searchHistoryRoutes_1 = __importDefault(require("./routes/searchHistoryRoutes"));
 const paymentVerificationRoutes_1 = __importDefault(require("./routes/paymentVerificationRoutes"));
+const cancelRequestRoutes_1 = __importDefault(require("./routes/cancelRequestRoutes"));
 // Load environment variables
 dotenv_1.default.config();
 // Connect to MongoDB
@@ -215,6 +216,8 @@ app.use('/api/social-media-preferences', socialMediaPreferenceRoutes_1.default);
 app.use('/api/creator-bank-accounts', creatorBankAccountRoutes_1.default);
 app.use('/api/search-history', searchHistoryRoutes_1.default);
 app.use('/api/payment-verification', paymentVerificationRoutes_1.default);
+app.use('/api/cancel-requests', cancelRequestRoutes_1.default);
+console.log('Cancel request routes registered at: /api/cancel-requests');
 // Add debug logging for the route path
 console.log('Mounting creator-dashboard routes at: /api/creator-dashboard');
 app.use('/api/creator-dashboard', creatorDashboardRoutes_1.default);

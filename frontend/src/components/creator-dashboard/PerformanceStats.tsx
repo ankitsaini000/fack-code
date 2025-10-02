@@ -6,8 +6,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 
 interface PerformanceData {
   views: number[];
-  likes: number[];
-  messages: number[];
+  messages?: number[]; // Optional for backward compatibility
   earnings: number[];
   dates?: string[];
 }
@@ -18,23 +17,19 @@ interface PerformanceStatsProps {
 
 const PerformanceStats: React.FC<PerformanceStatsProps> = ({ performanceData = {
   views: [],
-  likes: [],
   messages: [],
   earnings: [],
   dates: []
 } }) => {
-  const [activeMetric, setActiveMetric] = useState<'views' | 'likes' | 'messages' | 'earnings'>('views');
+  const [activeMetric, setActiveMetric] = useState<'views' | 'earnings'>('views');
   const metrics = [
     { id: 'views', name: 'Profile Views', color: '#3b82f6' },
-    { id: 'likes', name: 'Likes', color: '#ec4899' },
-    { id: 'messages', name: 'Messages', color: '#8b5cf6' },
-    { id: 'earnings', name: 'Earnings ($)', color: '#10b981' }
+    { id: 'earnings', name: 'Earnings (₹)', color: '#10b981' }
   ];
 
   // Initialize arrays with default values if undefined
   const safePerformanceData = {
     views: performanceData?.views || [],
-    likes: performanceData?.likes || [],
     messages: performanceData?.messages || [],
     earnings: performanceData?.earnings || [],
     dates: performanceData?.dates || []
@@ -43,8 +38,6 @@ const PerformanceStats: React.FC<PerformanceStatsProps> = ({ performanceData = {
   // Ensure all arrays have the same length
   const maxLength = Math.max(
     safePerformanceData.views.length,
-    safePerformanceData.likes.length,
-    safePerformanceData.messages.length,
     safePerformanceData.earnings.length
   );
 
@@ -86,11 +79,6 @@ const PerformanceStats: React.FC<PerformanceStatsProps> = ({ performanceData = {
       date: day,
       views: value
     }));
-  } else {
-    chartData = dates.map((date, index) => ({
-      date,
-      [activeMetric]: safePerformanceData[activeMetric][index] || 0
-    }));
   }
 
   // Calculate statistics
@@ -122,23 +110,21 @@ const PerformanceStats: React.FC<PerformanceStatsProps> = ({ performanceData = {
 
   const stats = {
     views: getStats(safePerformanceData.views),
-    likes: getStats(safePerformanceData.likes),
-    messages: getStats(safePerformanceData.messages),
     earnings: getStats(earningsStatsData)
   };
 
   return (
     <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
-      <div className="p-4 sm:p-6 md:p-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4 sm:mb-6">
+      <div className="p-6 sm:p-6 md:p-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 sm:mb-6">
           <h3 className="text-base md:text-lg lg:text-xl font-semibold text-gray-900">Performance Stats</h3>
           
-          <div className="flex mt-3 md:mt-0 space-x-1 bg-gray-100/70 backdrop-blur-sm p-1 rounded-full">
+          <div className="flex mt-4 md:mt-0 space-x-4 md:space-x-2 bg-gray-100/70 backdrop-blur-sm p-2.5 md:p-1.5 rounded-full">
             {metrics.map(metric => (
               <button
                 key={metric.id}
                 onClick={() => setActiveMetric(metric.id as any)}
-                className={`px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium rounded-full transition-colors ${
+                className={`px-4 md:px-3 py-2.5 md:py-2 text-xs sm:text-sm font-medium rounded-full transition-colors ${
                   activeMetric === metric.id
                     ? 'bg-white shadow-sm text-gray-800'
                     : 'text-gray-500 hover:text-gray-700'
@@ -150,35 +136,35 @@ const PerformanceStats: React.FC<PerformanceStatsProps> = ({ performanceData = {
           </div>
         </div>
         
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6 items-stretch">
-          <div className="bg-gray-50 rounded-lg p-4 h-full">
-            <p className="text-sm text-gray-500">Total</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-4 mb-6 sm:mb-6 items-stretch">
+          <div className="bg-gray-50 rounded-lg p-5 h-full">
+            <p className="text-sm text-gray-500 mb-2">Total</p>
             <p className="text-xl font-bold text-gray-900">
               {activeMetric === 'views'
                 ? (safePerformanceData.views.length > 0 && !isNaN(safePerformanceData.views[safePerformanceData.views.length - 1]) ? safePerformanceData.views[safePerformanceData.views.length - 1] : 0)
-                : (activeMetric === 'earnings' ? `$${isNaN(stats[activeMetric].total) ? 0 : stats[activeMetric].total}` : (isNaN(stats[activeMetric].total) ? 0 : stats[activeMetric].total))
+                : `₹${isNaN(stats.earnings.total) ? 0 : stats.earnings.total}`
               }
             </p>
           </div>
           
-          <div className="bg-gray-50 rounded-lg p-4 h-full">
-            <p className="text-sm text-gray-500">Average</p>
+          <div className="bg-gray-50 rounded-lg p-5 h-full">
+            <p className="text-sm text-gray-500 mb-2">Average</p>
             <p className="text-xl font-bold text-gray-900">
-              {activeMetric === 'earnings' ? `$${isNaN(stats[activeMetric].avg) ? 0 : stats[activeMetric].avg}` : (isNaN(stats[activeMetric].avg) ? 0 : stats[activeMetric].avg)}
+              {activeMetric === 'earnings' ? `₹${isNaN(stats.earnings.avg) ? 0 : stats.earnings.avg}` : (isNaN(stats.views.avg) ? 0 : stats.views.avg)}
             </p>
           </div>
           
-          <div className="bg-gray-50 rounded-lg p-4 h-full">
-            <p className="text-sm text-gray-500">Peak</p>
+          <div className="bg-gray-50 rounded-lg p-5 h-full">
+            <p className="text-sm text-gray-500 mb-2">Peak</p>
             <p className="text-xl font-bold text-gray-900">
-              {activeMetric === 'earnings' ? `$${isNaN(stats[activeMetric].max) ? 0 : stats[activeMetric].max}` : (isNaN(stats[activeMetric].max) ? 0 : stats[activeMetric].max)}
+              {activeMetric === 'earnings' ? `₹${isNaN(stats.earnings.max) ? 0 : stats.earnings.max}` : (isNaN(stats.views.max) ? 0 : stats.views.max)}
             </p>
           </div>
           
-          <div className="bg-gray-50 rounded-lg p-4 h-full">
-            <p className="text-sm text-gray-500">Change</p>
-            <p className={`text-xl font-bold ${stats[activeMetric].change > 0 ? 'text-green-600' : stats[activeMetric].change < 0 ? 'text-red-600' : 'text-gray-900'}`}>
-              {stats[activeMetric].change > 0 ? '+' : ''}{isNaN(stats[activeMetric].change) ? 0 : stats[activeMetric].change}%
+          <div className="bg-gray-50 rounded-lg p-5 h-full">
+            <p className="text-sm text-gray-500 mb-2">Change</p>
+            <p className={`text-xl font-bold ${(activeMetric === 'earnings' ? stats.earnings.change : stats.views.change) > 0 ? 'text-green-600' : (activeMetric === 'earnings' ? stats.earnings.change : stats.views.change) < 0 ? 'text-red-600' : 'text-gray-900'}`}>
+              {(activeMetric === 'earnings' ? stats.earnings.change : stats.views.change) > 0 ? '+' : ''}{isNaN(activeMetric === 'earnings' ? stats.earnings.change : stats.views.change) ? 0 : (activeMetric === 'earnings' ? stats.earnings.change : stats.views.change)}%
             </p>
           </div>
         </div>
@@ -204,26 +190,20 @@ const PerformanceStats: React.FC<PerformanceStatsProps> = ({ performanceData = {
               <YAxis 
                 hide={false}
                 tick={{ fontSize: 12 }}
-                tickFormatter={(value: number) => activeMetric === 'earnings' ? `$${value}` : value.toString()}
+                tickFormatter={(value: number) => activeMetric === 'earnings' ? `₹${value}` : value.toString()}
                 width={40}
               />
               {/* @ts-ignore */}
               <Tooltip 
                 formatter={(value: number, name: string) => {
-                  if (name === 'earnings') return [`$${value}`, 'Earnings'];
+                  if (name === 'earnings') return [`₹${value}`, 'Earnings'];
                   if (name === 'views') return [value, 'Profile Views'];
-                  if (name === 'likes') return [value, 'Likes'];
-                  if (name === 'messages') return [value, 'Messages'];
                   return [value, name];
                 }}
                 labelFormatter={(date: string) => new Date(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
               />
               {/* @ts-ignore */}
               {activeMetric === 'views' && <Line type="monotone" dataKey="views" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} />}
-              {/* @ts-ignore */}
-              {activeMetric === 'likes' && <Line type="monotone" dataKey="likes" stroke="#ec4899" strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} />}
-              {/* @ts-ignore */}
-              {activeMetric === 'messages' && <Line type="monotone" dataKey="messages" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} />}
               {/* @ts-ignore */}
               {activeMetric === 'earnings' && <Line type="monotone" dataKey="earnings" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} />}
             </LineChart>

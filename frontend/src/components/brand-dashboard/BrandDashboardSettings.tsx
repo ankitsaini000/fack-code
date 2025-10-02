@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { Plus, Edit2, Trash2 } from "lucide-react";
+import { useModal } from "../../context/ModalContext";
 
 export default function BrandDashboardSettings() {
+  const { setIsBankAccountModalOpen } = useModal();
   const [bankAccounts, setBankAccounts] = useState<any[]>([]);
   const [bankLoading, setBankLoading] = useState(false);
   const [bankError, setBankError] = useState<string | null>(null);
@@ -54,6 +56,12 @@ export default function BrandDashboardSettings() {
     }
     fetchBankAccounts();
   }, []);
+
+  // Handle modal state for bottom bar hiding
+  useEffect(() => {
+    const isAnyModalOpen = showAddForm || showEditForm || showDeleteConfirm;
+    setIsBankAccountModalOpen(isAnyModalOpen);
+  }, [showAddForm, showEditForm, showDeleteConfirm, setIsBankAccountModalOpen]);
 
   const handleAddBankAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +201,7 @@ export default function BrandDashboardSettings() {
       )}
       {/* Add Bank Account Modal */}
       {showAddForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4" style={{ width: '100vw', height: '100vh', minWidth: '100vw', minHeight: '100vh', boxSizing: 'border-box' }}>
           <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 w-full max-w-md relative">
             <button
               className="absolute top-3 sm:top-4 right-3 sm:right-4 text-gray-400 hover:text-gray-600 text-xl sm:text-2xl"
@@ -258,7 +266,7 @@ export default function BrandDashboardSettings() {
       )}
       {/* Edit Bank Account Modal */}
       {showEditForm && editForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4" style={{ width: '100vw', height: '100vh', minWidth: '100vw', minHeight: '100vh', boxSizing: 'border-box' }}>
           <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 w-full max-w-md relative">
             <button
               className="absolute top-3 sm:top-4 right-3 sm:right-4 text-gray-400 hover:text-gray-600 text-xl sm:text-2xl"
@@ -323,7 +331,7 @@ export default function BrandDashboardSettings() {
       )}
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4" style={{ width: '100vw', height: '100vh', minWidth: '100vw', minHeight: '100vh', boxSizing: 'border-box' }}>
           <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 w-full max-w-md relative">
             <button
               className="absolute top-3 sm:top-4 right-3 sm:right-4 text-gray-400 hover:text-gray-600 text-xl sm:text-2xl"

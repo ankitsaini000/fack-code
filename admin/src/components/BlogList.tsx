@@ -406,26 +406,47 @@ const BlogList: React.FC<BlogListProps> = ({
                     Edit
                   </button>
                   <button
-                    onClick={() => onDelete(post.id)}
+                    onClick={() => {
+                      // Try both id and _id fields (MongoDB uses _id)
+                      const postId = post.id || (post as any)._id;
+                      if (postId && !postId.startsWith('temp-')) {
+                        console.log('Deleting post with ID:', postId);
+                        onDelete(postId);
+                      } else {
+                        console.error('Cannot delete post: Invalid or temporary post ID');
+                        console.log('Post object:', post);
+                        alert('Error: Cannot delete this post. The post ID is invalid or temporary.');
+                      }
+                    }}
                     style={{
-                      background: '#ef4444',
+                      background: (() => {
+                        const postId = post.id || (post as any)._id;
+                        return (postId && !postId.startsWith('temp-')) ? '#ef4444' : '#9ca3af';
+                      })(),
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '6px',
                       padding: '6px 12px',
                       fontSize: '12px',
                       fontWeight: '600',
-                      cursor: 'pointer',
+                      cursor: (() => {
+                        const postId = post.id || (post as any)._id;
+                        return (postId && !postId.startsWith('temp-')) ? 'pointer' : 'not-allowed';
+                      })(),
                       transition: 'background 0.2s'
                     }}
                     onMouseOver={(e) => {
-                      e.currentTarget.style.background = '#dc2626';
+                      const postId = post.id || (post as any)._id;
+                      if (postId && !postId.startsWith('temp-')) {
+                        e.currentTarget.style.background = '#dc2626';
+                      }
                     }}
                     onMouseOut={(e) => {
-                      e.currentTarget.style.background = '#ef4444';
+                      const postId = post.id || (post as any)._id;
+                      e.currentTarget.style.background = (postId && !postId.startsWith('temp-')) ? '#ef4444' : '#9ca3af';
                     }}
                   >
-                    Delete
+                    {(post.id || (post as any)._id)?.startsWith('temp-') ? 'Cannot Delete' : 'Delete'}
                   </button>
                 </div>
               </div>

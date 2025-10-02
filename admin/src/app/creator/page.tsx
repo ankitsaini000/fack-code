@@ -31,8 +31,11 @@ interface Creator {
 
 export default function CreatorPage() {
   const [creators, setCreators] = useState<Creator[]>([]);
+  const [filteredCreators, setFilteredCreators] = useState<Creator[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [searchTerm, setSearchTerm] = useState<string>("");
   const router = useRouter();
 
   useEffect(() => {
@@ -40,11 +43,17 @@ export default function CreatorPage() {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch('http://localhost:5001/api/creators/creators');
+        // Fetch all creators by setting a high limit to get all records
+        const res = await fetch('http://localhost:5001/api/creators/creators?limit=1000');
         const data = await res.json();
-        setCreators(data.data || []);
+        const creatorsData = data.data || [];
+        setCreators(creatorsData);
+        setFilteredCreators(creatorsData);
+        setTotalCount(data.count || 0);
+        console.log(`Fetched ${creatorsData.length} creators out of ${data.count || 0} total`);
       } catch (err) {
         setError("Failed to fetch creators");
+        console.error("Error fetching creators:", err);
       } finally {
         setLoading(false);
       }
@@ -52,13 +61,172 @@ export default function CreatorPage() {
     fetchCreators();
   }, []);
 
+  // Search filtering effect
+  useEffect(() => {
+    if (!searchTerm.trim()) {
+      setFilteredCreators(creators);
+    } else {
+      const filtered = creators.filter((creator) => {
+        const username = creator.userId?.username || creator.personalInfo?.username || creator.username || "";
+        const fullName = creator.userId?.fullName || "";
+        const email = creator.userId?.email || "";
+        const searchLower = searchTerm.toLowerCase();
+        
+        return (
+          username.toLowerCase().includes(searchLower) ||
+          fullName.toLowerCase().includes(searchLower) ||
+          email.toLowerCase().includes(searchLower)
+        );
+      });
+      setFilteredCreators(filtered);
+    }
+  }, [searchTerm, creators]);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+  };
+
+  const clearSearch = () => {
+    setSearchTerm("");
+  };
+
   return (
     <div style={{ padding: 24 }}>
-      <h1 style={{ fontSize: 32, fontWeight: 700, marginBottom: 24 }}>All Creators</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <h1 style={{ fontSize: 32, fontWeight: 700, margin: 0 }}>All Creators</h1>
+        {!loading && totalCount > 0 && (
+          <div style={{ 
+            background: '#f3f4f6', 
+            padding: '8px 16px', 
+            borderRadius: 8, 
+            fontSize: 14, 
+            color: '#6b7280',
+            fontWeight: 500
+          }}>
+            {searchTerm 
+              ? `Showing ${filteredCreators.length} of ${totalCount} creators` 
+              : `Showing ${creators.length} of ${totalCount} creators`
+            }
+          </div>
+        )}
+      </div>
+      
+      {/* Search Input */}
+      <div style={{ marginBottom: 24 }}>
+        <div style={{ position: 'relative', maxWidth: 400 }}>
+          <input
+            type="text"
+            placeholder="Search creators by name, username, or email..."
+            value={searchTerm}
+            onChange={handleSearchChange}
+            style={{
+              width: '100%',
+              padding: '12px 16px 12px 44px',
+              border: '2px solid #e5e7eb',
+              borderRadius: 12,
+              fontSize: 16,
+              background: '#fff',
+              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+              transition: 'border-color 0.2s, box-shadow 0.2s',
+              outline: 'none'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#2563eb';
+              e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#e5e7eb';
+              e.target.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.1)';
+            }}
+          />
+          <div style={{
+            position: 'absolute',
+            left: 16,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            color: '#6b7280',
+            fontSize: 18
+          }}>
+            🔍
+          </div>
+          {searchTerm && (
+            <button
+              onClick={clearSearch}
+              style={{
+                position: 'absolute',
+                right: 12,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'none',
+                border: 'none',
+                color: '#6b7280',
+                cursor: 'pointer',
+                fontSize: 18,
+                padding: 4,
+                borderRadius: 4,
+                transition: 'color 0.2s'
+              }}
+              onMouseOver={(e) => e.currentTarget.style.color = '#374151'}
+              onMouseOut={(e) => e.currentTarget.style.color = '#6b7280'}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+        {searchTerm && (
+          <div style={{ 
+            marginTop: 8, 
+            fontSize: 14, 
+            color: '#6b7280',
+            fontWeight: 500
+          }}>
+            {filteredCreators.length === 0 
+              ? `No creators found for "${searchTerm}"`
+              : `Found ${filteredCreators.length} creator${filteredCreators.length === 1 ? '' : 's'} matching "${searchTerm}"`
+            }
+          </div>
+        )}
+      </div>
+
       {loading ? (
         <div style={{ textAlign: "center", padding: 40, fontSize: 20 }}>Loading...</div>
       ) : error ? (
         <div style={{ color: "#e00", textAlign: "center", padding: 40, fontSize: 20 }}>{error}</div>
+      ) : filteredCreators.length === 0 && searchTerm ? (
+        <div style={{ 
+          textAlign: "center", 
+          padding: 60, 
+          background: "#fff", 
+          borderRadius: 16, 
+          boxShadow: "0 2px 16px #2563eb11" 
+        }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
+          <h3 style={{ fontSize: 20, fontWeight: 600, color: "#374151", marginBottom: 8 }}>
+            No creators found
+          </h3>
+          <p style={{ color: "#6b7280", fontSize: 16, marginBottom: 16 }}>
+            No creators match your search for "{searchTerm}"
+          </p>
+          <button
+            onClick={clearSearch}
+            style={{
+              background: '#2563eb',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 8,
+              padding: '10px 20px',
+              fontWeight: 600,
+              fontSize: 14,
+              cursor: 'pointer',
+              boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)',
+              transition: 'background 0.2s'
+            }}
+            onMouseOver={(e) => e.currentTarget.style.background = '#1d4ed8'}
+            onMouseOut={(e) => e.currentTarget.style.background = '#2563eb'}
+          >
+            Clear Search
+          </button>
+        </div>
       ) : (
         <div style={{ overflowX: "auto", borderRadius: 16, boxShadow: "0 2px 16px #2563eb11", background: "#fff" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 800 }}>
@@ -76,7 +244,7 @@ export default function CreatorPage() {
               </tr>
             </thead>
             <tbody>
-              {creators.map((creator) => {
+              {filteredCreators.map((creator) => {
                 const username = creator.userId?.username || creator.personalInfo?.username || creator.username;
                 console.log('Creator row:', creator); // Debug log
                 return (

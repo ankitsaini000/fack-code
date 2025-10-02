@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getWorkSubmissionById = exports.getAllWorkSubmissionsAdmin = exports.submitWorkForApproval = exports.releasePayment = exports.getBrandSubmissions = exports.updateSubmissionStatus = void 0;
+exports.getWorkSubmissionById = exports.getWorkSubmissionsByBrandId = exports.getAllWorkSubmissionsAdmin = exports.submitWorkForApproval = exports.releasePayment = exports.getBrandSubmissions = exports.updateSubmissionStatus = void 0;
 const express_async_handler_1 = __importDefault(require("express-async-handler"));
 const Order_1 = __importDefault(require("../models/Order"));
 const WorkSubmission_1 = __importDefault(require("../models/WorkSubmission"));
@@ -65,6 +65,15 @@ exports.updateSubmissionStatus = (0, express_async_handler_1.default)(async (req
             orderDoc.statusHistory.push({
                 status: 'completed',
                 date: new Date()
+            });
+            // Store payment information in order using $set
+            await Order_1.default.findByIdAndUpdate(orderDoc._id, {
+                $set: {
+                    paymentTransactionId: payment.transactionId,
+                    paymentStatus: payment.status,
+                    paymentMethod: payment.paymentMethod,
+                    paymentDetails: payment.paymentDetails
+                }
             });
             // Credit the creator
             const creator = await User_1.default.findById(submission.order.creator);
@@ -135,7 +144,6 @@ exports.getBrandSubmissions = (0, express_async_handler_1.default)(async (req, r
         path: 'order',
         select: 'service amount status description orderID'
     })
-        .populate('files')
         .sort('-createdAt');
     // Then find submissions through orders
     const orderSubmissions = await WorkSubmission_1.default.find()
@@ -144,7 +152,6 @@ exports.getBrandSubmissions = (0, express_async_handler_1.default)(async (req, r
         match: { client: brandId },
         select: 'service amount status description orderID'
     })
-        .populate('files')
         .sort('-createdAt');
     // Filter out submissions where the order doesn't match
     const filteredOrderSubmissions = orderSubmissions.filter(sub => sub.order);
@@ -152,9 +159,15 @@ exports.getBrandSubmissions = (0, express_async_handler_1.default)(async (req, r
     const allSubmissions = [...directSubmissions, ...filteredOrderSubmissions];
     const uniqueSubmissions = Array.from(new Map(allSubmissions.map(item => [item._id.toString(), item])).values());
     console.log('Found submissions:', uniqueSubmissions.length);
+    // Map file paths to URLs for frontend compatibility
+    const formattedSubmissions = uniqueSubmissions.map((submission) => {
+        var _a;
+        return (Object.assign(Object.assign({}, submission.toObject()), { files: (_a = submission.files) === null || _a === void 0 ? void 0 : _a.map((file) => (Object.assign(Object.assign({}, file), { url: file.path, fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+             }))) }));
+    });
     res.json({
         success: true,
-        data: uniqueSubmissions
+        data: formattedSubmissions
     });
 });
 // @desc    Release payment for an approved work submission
@@ -375,11 +388,50 @@ exports.getAllWorkSubmissionsAdmin = (0, express_async_handler_1.default)(async 
             { path: 'creator', select: 'fullName email username avatar' }
         ]
     })
-        .populate('files')
         .sort('-createdAt');
-    res.json({ success: true, data: submissions });
+    // Map file paths to URLs for frontend compatibility
+    const formattedSubmissions = submissions.map((submission) => {
+        var _a;
+        return (Object.assign(Object.assign({}, submission.toObject()), { files: (_a = submission.files) === null || _a === void 0 ? void 0 : _a.map((file) => (Object.assign(Object.assign({}, file), { url: file.path, fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+             }))) }));
+    });
+    res.json({ success: true, data: formattedSubmissions });
+});
+exports.getWorkSubmissionsByBrandId = (0, express_async_handler_1.default)(async (req, res) => {
+    var _a;
+    if (((_a = req.user) === null || _a === void 0 ? void 0 : _a.role) !== 'admin') {
+        res.status(403).json({ message: 'Access denied.' });
+        return;
+    }
+    const { brandId } = req.params;
+    // Find work submissions for this brand through orders
+    // The brand is represented by the 'client' field in the Order model
+    const submissions = await WorkSubmission_1.default.find()
+        .populate({
+        path: 'order',
+        select: 'service amount status description orderID client creator',
+        populate: [
+            { path: 'client', select: 'fullName email username avatar' },
+            { path: 'creator', select: 'fullName email username avatar' }
+        ]
+    })
+        .sort('-createdAt');
+    // Filter submissions for this specific brand (client in the order)
+    const brandSubmissions = submissions.filter((submission) => {
+        var _a, _b, _c, _d, _e;
+        return ((_c = (_b = (_a = submission.order) === null || _a === void 0 ? void 0 : _a.client) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) === brandId ||
+            ((_e = (_d = submission.order) === null || _d === void 0 ? void 0 : _d.client) === null || _e === void 0 ? void 0 : _e.toString()) === brandId;
+    });
+    // Map file paths to URLs for frontend compatibility
+    const formattedSubmissions = brandSubmissions.map((submission) => {
+        var _a;
+        return (Object.assign(Object.assign({}, submission.toObject()), { files: (_a = submission.files) === null || _a === void 0 ? void 0 : _a.map((file) => (Object.assign(Object.assign({}, file), { url: file.path, fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+             }))) }));
+    });
+    res.json({ success: true, data: formattedSubmissions });
 });
 exports.getWorkSubmissionById = (0, express_async_handler_1.default)(async (req, res) => {
+    var _a;
     const { id } = req.params;
     const submission = await WorkSubmission_1.default.findById(id)
         .populate({
@@ -389,11 +441,13 @@ exports.getWorkSubmissionById = (0, express_async_handler_1.default)(async (req,
             { path: 'client', select: 'fullName email username avatar' },
             { path: 'creator', select: 'fullName email username avatar' }
         ]
-    })
-        .populate('files');
+    });
     if (!submission) {
         res.status(404).json({ message: 'Work submission not found.' });
         return;
     }
-    res.json({ success: true, data: submission });
+    // Map file paths to URLs for frontend compatibility
+    const formattedSubmission = Object.assign(Object.assign({}, submission.toObject()), { files: (_a = submission.files) === null || _a === void 0 ? void 0 : _a.map((file) => (Object.assign(Object.assign({}, file), { url: file.path, fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+         }))) });
+    res.json({ success: true, data: formattedSubmission });
 });

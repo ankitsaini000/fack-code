@@ -112,7 +112,7 @@ const OrderSchema = new mongoose_1.Schema({
     },
     paymentStatus: {
         type: String,
-        enum: ['pending', 'paid', 'refunded'],
+        enum: ['pending', 'paid', 'completed', 'refunded'],
         default: 'pending'
     },
     paymentDate: {
@@ -134,6 +134,84 @@ const OrderSchema = new mongoose_1.Schema({
     files: {
         type: [String],
         default: []
+    },
+    // Quote request fields
+    quoteRequestId: {
+        type: String
+    },
+    quoteAmount: {
+        type: String
+    },
+    quotePromotionType: {
+        type: String
+    },
+    isCustomQuoteRequest: {
+        type: Boolean,
+        default: false
+    },
+    // Promotion fields
+    promotionId: {
+        type: String
+    },
+    promotionTitle: {
+        type: String
+    },
+    isPromotionOrder: {
+        type: Boolean,
+        default: false
+    },
+    promotionData: {
+        type: mongoose_1.default.Schema.Types.Mixed
+    },
+    applicationId: {
+        type: String
+    },
+    pendingAccept: {
+        type: Boolean,
+        default: false
+    },
+    // Package information
+    packageName: {
+        type: String
+    },
+    packageDetails: {
+        type: String
+    },
+    packageDeliveryDays: {
+        type: Number,
+        default: 7
+    },
+    packageRevisions: {
+        type: Number,
+        default: 1
+    },
+    // Refund information
+    refundInfo: {
+        reason: {
+            type: String,
+            required: false
+        },
+        amount: {
+            type: Number,
+            required: false
+        },
+        method: {
+            type: String,
+            required: false
+        },
+        notes: {
+            type: String,
+            required: false
+        },
+        processedAt: {
+            type: Date,
+            required: false
+        },
+        processedBy: {
+            type: mongoose_1.default.Schema.Types.ObjectId,
+            ref: 'User',
+            required: false
+        }
     }
 }, {
     timestamps: true

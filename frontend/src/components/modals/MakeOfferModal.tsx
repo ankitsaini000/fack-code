@@ -71,6 +71,79 @@ export default function MakeOfferModal({
   const isBrand = user?.role === 'brand';
   const isCreator = user?.role === 'creator';
 
+  // If creator tries to send an offer, show restriction message
+  if (isCreator) {
+    return (
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-2 md:p-4">
+        <div className="bg-white rounded-xl md:rounded-2xl shadow-2xl w-full max-w-sm md:max-w-lg p-6 animate-fadeIn">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-r from-orange-400 to-red-500 flex items-center justify-center shadow-lg">
+                <AlertCircle className="w-7 h-7 text-white" />
+              </div>
+              <div>
+                <h2 className="text-xl md:text-2xl font-bold text-gray-900">Cannot Send Offer</h2>
+                <p className="text-xs md:text-sm text-gray-500">Creators cannot initiate offers</p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+              aria-label="Close"
+            >
+              <X className="w-6 h-6 text-gray-500" />
+            </button>
+          </div>
+
+          {/* Main Message */}
+          <div className="bg-gradient-to-br from-orange-50 to-red-50 border-2 border-orange-300 rounded-xl p-5 mb-5 shadow-sm">
+            <div className="flex items-start gap-3">
+              <Info className="w-6 h-6 text-orange-600 flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="font-bold text-orange-900 mb-2 text-base md:text-lg">Only Brands Can Send Initial Offers</h3>
+                <p className="text-gray-800 text-sm md:text-base leading-relaxed">
+                  As a <strong className="text-orange-700">Creator</strong>, you cannot send initial offers. However, you have the ability to send <strong className="text-orange-700">counter offers</strong> when you receive an offer from a brand.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Instructions */}
+          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-300 rounded-xl p-5 mb-5 shadow-sm">
+            <div className="flex items-start gap-3 mb-3">
+              <CheckCircle className="w-6 h-6 text-blue-600 flex-shrink-0 mt-1" />
+              <h3 className="font-bold text-blue-900 text-base md:text-lg">How to Send a Counter Offer:</h3>
+            </div>
+            <ol className="list-decimal list-inside space-y-2 text-xs md:text-sm text-blue-800 ml-9">
+              <li className="pl-2">Wait for a brand to send you an offer in this chat</li>
+              <li className="pl-2">Review the offer details carefully (price, delivery time, terms)</li>
+              <li className="pl-2">Click the <strong>"Counter"</strong> button on the received offer</li>
+              <li className="pl-2">Adjust the price, delivery time, revisions, or terms as needed</li>
+              <li className="pl-2">Add a message explaining your counter offer</li>
+              <li className="pl-2">Click <strong>"Send Counter"</strong> to send your proposal to the brand</li>
+            </ol>
+          </div>
+
+          {/* Additional Info */}
+          <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 mb-5">
+            <p className="text-xs md:text-sm text-purple-800">
+              <strong>💡 Tip:</strong> Counter offers allow you to negotiate better terms. The brand can then accept or reject your counter offer.
+            </p>
+          </div>
+
+          {/* Close Button */}
+          <button
+            onClick={onClose}
+            className="w-full px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all font-semibold shadow-md hover:shadow-lg transform hover:scale-[1.02] active:scale-[0.98]"
+          >
+            Got it, thanks!
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setOfferData(prev => ({

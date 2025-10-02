@@ -97,7 +97,7 @@ const OfferSchema = new mongoose_1.Schema({
     },
     status: {
         type: String,
-        enum: ['pending', 'accepted', 'rejected', 'expired', 'countered'],
+        enum: ['pending', 'accepted', 'rejected', 'expired', 'countered', 'done'],
         default: 'pending'
     },
     counterOffer: {
@@ -106,6 +106,14 @@ const OfferSchema = new mongoose_1.Schema({
         revisions: Number,
         terms: String,
         message: String
+    },
+    orderId: {
+        type: String,
+        default: null
+    },
+    orderPlacedAt: {
+        type: Date,
+        default: null
     }
 }, {
     timestamps: true

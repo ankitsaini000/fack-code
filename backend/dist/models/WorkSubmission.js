@@ -50,6 +50,10 @@ const WorkSubmissionSchema = new mongoose_1.Schema({
         ref: 'User',
         required: [true, 'Client reference is required']
     },
+    title: {
+        type: String,
+        required: false
+    },
     files: [{
             filename: {
                 type: String,

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getOfferById = exports.counterOffer = exports.rejectOffer = exports.acceptOffer = exports.getUserOffers = exports.getOffersByConversation = exports.createOffer = void 0;
+exports.getBrandOffers = exports.getCreatorOffers = exports.getOfferById = exports.counterOffer = exports.rejectOffer = exports.acceptOffer = exports.getUserOffers = exports.getOffersByConversation = exports.createOffer = void 0;
 const Offer_1 = __importDefault(require("../models/Offer"));
 const socket_1 = require("../socket");
 // Create a new offer
@@ -135,18 +135,34 @@ const acceptOffer = async (req, res) => {
         if (!offer) {
             return res.status(404).json({ message: 'Offer not found' });
         }
-        // Check if user is the recipient
-        if (offer.recipientId.toString() !== req.user._id.toString()) {
-            return res.status(403).json({ message: 'You can only accept offers sent to you' });
+        // Check if user can accept this offer
+        const isRecipient = offer.recipientId.toString() === req.user._id.toString();
+        const isSender = offer.senderId.toString() === req.user._id.toString();
+        // Allow acceptance if:
+        // 1. User is the recipient (normal case)
+        // 2. User is the sender AND there's a counter offer (counter offer acceptance)
+        if (!isRecipient && !(isSender && offer.counterOffer)) {
+            return res.status(403).json({ message: 'You can only accept offers sent to you or counter offers you made' });
         }
         // Check if offer is still valid
         if (new Date() > offer.validUntil) {
             return res.status(400).json({ message: 'Offer has expired' });
         }
-        if (offer.status !== 'pending') {
+        // For normal offers, status should be pending
+        // For counter offers, status should be countered
+        if (offer.status !== 'pending' && offer.status !== 'countered') {
             return res.status(400).json({ message: 'Offer cannot be accepted' });
         }
         offer.status = 'accepted';
+        // If this is a counter offer acceptance, update the offer with counter offer terms
+        if (offer.counterOffer && isSender) {
+            offer.price = offer.counterOffer.price;
+            offer.deliveryTime = offer.counterOffer.deliveryTime;
+            offer.revisions = offer.counterOffer.revisions;
+            offer.terms = offer.counterOffer.terms || offer.terms;
+            // Clear the counter offer since it's now accepted
+            offer.counterOffer = undefined;
+        }
         await offer.save();
         await offer.populate('senderId', 'fullName username avatar role');
         await offer.populate('recipientId', 'fullName username avatar role');
@@ -244,6 +260,7 @@ const counterOffer = async (req, res) => {
             message
         };
         await offer.save();
+        // No need to create a separate message - the counter offer is displayed inline in the offer message
         await offer.populate('senderId', 'fullName username avatar role');
         await offer.populate('recipientId', 'fullName username avatar role');
         res.status(200).json({
@@ -253,6 +270,7 @@ const counterOffer = async (req, res) => {
         // Emit socket event for real-time updates
         try {
             const io = (0, socket_1.getIO)();
+            console.log('Emitting offer_updated event for conversation:', offer.conversationId);
             io.to(offer.conversationId).emit('offer_updated', offer);
         }
         catch (error) {
@@ -298,3 +316,91 @@ const getOfferById = async (req, res) => {
     }
 };
 exports.getOfferById = getOfferById;
+// Admin: Get all offers for a specific creator
+const getCreatorOffers = async (req, res) => {
+    var _a;
+    try {
+        const { creatorId } = req.params;
+        if (!((_a = req.user) === null || _a === void 0 ? void 0 : _a._id)) {
+            return res.status(401).json({ message: 'User not authenticated' });
+        }
+        // Check if user is admin (optional - you can add admin role check here)
+        // if (req.user.role !== 'admin') {
+        //   return res.status(403).json({ message: 'Access denied. Admin role required.' });
+        // }
+        if (!creatorId) {
+            return res.status(400).json({ message: 'Creator ID is required' });
+        }
+        const offers = await Offer_1.default.find({
+            $or: [
+                { senderId: creatorId },
+                { recipientId: creatorId }
+            ]
+        })
+            .populate({
+            path: 'senderId',
+            select: 'fullName username avatar role email phone createdAt',
+            populate: {
+                path: 'creatorProfile',
+                select: 'bio category location socialMediaLinks portfolioImages',
+                model: 'CreatorProfile'
+            }
+        })
+            .populate({
+            path: 'recipientId',
+            select: 'fullName username avatar role email phone createdAt',
+            populate: {
+                path: 'brandProfile',
+                select: 'companyName industry description website logo socialMediaLinks',
+                model: 'BrandProfile'
+            }
+        })
+            .sort({ createdAt: -1 });
+        res.status(200).json({
+            message: 'Creator offers retrieved successfully',
+            data: offers
+        });
+    }
+    catch (error) {
+        console.error('Error getting creator offers:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    }
+};
+exports.getCreatorOffers = getCreatorOffers;
+// Admin: Get all offers for a specific brand
+const getBrandOffers = async (req, res) => {
+    var _a;
+    try {
+        const { brandId } = req.params;
+        if (!((_a = req.user) === null || _a === void 0 ? void 0 : _a._id)) {
+            return res.status(401).json({ message: 'User not authenticated' });
+        }
+        if (!brandId) {
+            return res.status(400).json({ message: 'Brand ID is required' });
+        }
+        const offers = await Offer_1.default.find({
+            $or: [
+                { senderId: brandId },
+                { recipientId: brandId }
+            ]
+        })
+            .populate({
+            path: 'senderId',
+            select: 'fullName username avatar role email phone createdAt'
+        })
+            .populate({
+            path: 'recipientId',
+            select: 'fullName username avatar role email phone createdAt'
+        })
+            .sort({ createdAt: -1 });
+        res.status(200).json({
+            message: 'Brand offers retrieved successfully',
+            data: offers
+        });
+    }
+    catch (error) {
+        console.error('Error getting brand offers:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    }
+};
+exports.getBrandOffers = getBrandOffers;

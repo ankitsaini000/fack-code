@@ -1,6 +1,6 @@
 import express from 'express';
 // @ts-ignore
-import * as adminResourcesController from '../controllers/adminResourcesController';
+const adminResourcesController = require('../controllers/adminResourcesController');
 import { protect } from '../middleware/auth';
 
 const {

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.verifyRazorpayPayment = exports.createRazorpayOrder = exports.getUserPaymentHistory = exports.processRefund = exports.getPaymentByOrderId = exports.getPaymentById = exports.processPayment = void 0;
+exports.verifyRazorpayPayment = exports.createRazorpayOrder = exports.getPaymentsByBrandId = exports.getUserPaymentHistory = exports.processRefund = exports.getPaymentByOrderId = exports.getPaymentById = exports.processPayment = void 0;
 const express_async_handler_1 = __importDefault(require("express-async-handler"));
 const Order_1 = __importDefault(require("../models/Order"));
 const Payment_1 = __importDefault(require("../models/Payment"));
@@ -67,11 +67,21 @@ exports.processPayment = (0, express_async_handler_1.default)(async (req, res) =
         paymentDetails
     });
     await payment.save();
-    // Update order payment status
+    // Update order payment status and store payment information
     order.paymentStatus = 'paid';
     order.paymentDate = new Date();
     order.status = 'in_progress';
+    order.paymentId = payment._id;
     await order.save();
+    // Store additional payment information in order using $set
+    await Order_1.default.findByIdAndUpdate(order._id, {
+        $set: {
+            paymentTransactionId: payment.transactionId,
+            paymentStatus: payment.status,
+            paymentMethod: payment.paymentMethod,
+            paymentDetails: payment.paymentDetails
+        }
+    });
     // Create notification for creator about payment received
     try {
         const orderData = order;
@@ -218,6 +228,42 @@ exports.getUserPaymentHistory = (0, express_async_handler_1.default)(async (req,
         .sort({ createdAt: -1 })
         .limit(10);
     res.json(payments);
+});
+// @desc    Get all payments for a specific brand (Admin only)
+// @route   GET /api/payments/admin/brand/:brandId
+// @access  Private (Admin only)
+exports.getPaymentsByBrandId = (0, express_async_handler_1.default)(async (req, res) => {
+    var _a;
+    if (((_a = req.user) === null || _a === void 0 ? void 0 : _a.role) !== 'admin') {
+        res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+        return;
+    }
+    const { brandId } = req.params;
+    if (!brandId) {
+        res.status(400).json({ message: 'Brand ID is required' });
+        return;
+    }
+    // Find payments for this brand through orders
+    // The brand is represented by the 'client' field in the Order model
+    const payments = await Payment_1.default.find()
+        .populate({
+        path: 'order',
+        select: 'service amount status description orderID client creator',
+        populate: [
+            { path: 'client', select: 'fullName email username avatar' },
+            { path: 'creator', select: 'fullName email username avatar' }
+        ]
+    })
+        .populate('user', 'fullName email username avatar role')
+        .sort('-createdAt');
+    // Filter payments for this specific brand (client in the order)
+    const brandPayments = payments.filter((payment) => {
+        var _a, _b, _c, _d, _e, _f, _g;
+        return ((_c = (_b = (_a = payment.order) === null || _a === void 0 ? void 0 : _a.client) === null || _b === void 0 ? void 0 : _b._id) === null || _c === void 0 ? void 0 : _c.toString()) === brandId ||
+            ((_e = (_d = payment.order) === null || _d === void 0 ? void 0 : _d.client) === null || _e === void 0 ? void 0 : _e.toString()) === brandId ||
+            ((_g = (_f = payment.user) === null || _f === void 0 ? void 0 : _f._id) === null || _g === void 0 ? void 0 : _g.toString()) === brandId;
+    });
+    res.json({ success: true, data: brandPayments });
 });
 // @desc    Create Razorpay order
 // @route   POST /api/payments/razorpay/order

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
-import { LayoutDashboard, Users, FileText, Settings, MessageSquare, Bell, Check, X, DollarSign, Star, Loader2, MessageCircle } from "lucide-react";
+import { LayoutDashboard, Users, FileText, Settings, MessageSquare, Bell, Check, X, DollarSign, Star, Loader2, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from 'next/navigation';
 import api from '../../services/api';
@@ -19,12 +19,16 @@ import RevenueBreakdown from "../../components/creator-dashboard/RevenueBreakdow
 import AccountSettings from "../../components/creator-dashboard/AccountSettings";
 import CancelOrderModal from '../../components/creator-dashboard/CancelOrderModal';
 import SubmitWorkModal from '../../components/creator-dashboard/SubmitWorkModal';
+import GeneralWorkSubmissionModal from '../../components/creator-dashboard/GeneralWorkSubmissionModal';
+import SubmittedWorkList from '../../components/creator-dashboard/SubmittedWorkList';
+import SubmittedWorkModal from '../../components/creator-dashboard/SubmittedWorkModal';
 import QuoteRequestsList from '../../components/creator-dashboard/QuoteRequestsList';
 import OrderDetailModal from '../../components/creator-dashboard/OrderDetailModal';
 import CreatorReviews from '../../components/creator-dashboard/CreatorReviews';
 import CreatorVerifications from '../../components/creator-dashboard/CreatorVerifications';
 import ProfileCompletionButton from '../../components/creator-dashboard/ProfileCompletionButton';
 import ProfileStatusDisplay from '../../components/creator-dashboard/ProfileStatusDisplay';
+import CancellationNotificationBanner from '../../components/creator-dashboard/CancellationNotificationBanner';
 import { Order } from '@/types/order';
 
 // Order status type for TypeScript
@@ -42,6 +46,18 @@ interface CreatorMetrics {
     followers: number;
     earnings: number;
     projects: number;
+  };
+  completionRate?: {
+    value: number;
+    change: number;
+  };
+  averageRating?: {
+    value: number;
+    change: number;
+  };
+  reviewsCount?: {
+    value: number;
+    change: number;
   };
 }
 
@@ -127,6 +143,8 @@ export default function CreatorDashboardPage() {
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showOrderDetail, setShowOrderDetail] = useState(false);
+  const [cancellationRequest, setCancellationRequest] = useState<any>(null);
+  const [isProcessingCancelRequest, setIsProcessingCancelRequest] = useState(false);
   const [acceptingOrder, setAcceptingOrder] = useState<string | null>(null);
   const [rejectingOrder, setRejectingOrder] = useState<string | null>(null);
   const [orderMessage, setOrderMessage] = useState<{id: string, type: 'success' | 'error', message: string} | null>(null);
@@ -138,6 +156,53 @@ export default function CreatorDashboardPage() {
   const [showSubmitWorkModal, setShowSubmitWorkModal] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState<Order | null>(null);
   const [isSubmittingWork, setIsSubmittingWork] = useState(false);
+  
+  // State for General Work Submission Modal
+  const [showGeneralWorkModal, setShowGeneralWorkModal] = useState(false);
+  const [isSubmittingGeneralWork, setIsSubmittingGeneralWork] = useState(false);
+  
+  // State for In-Progress Profiles
+  const [inProgressProfiles, setInProgressProfiles] = useState<any[]>([]);
+  const [loadingProfiles, setLoadingProfiles] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<any>(null);
+  
+  // State for Submitted Work
+  const [submittedWork, setSubmittedWork] = useState<any[]>([]);
+  const [loadingSubmittedWork, setLoadingSubmittedWork] = useState(false);
+  const [showSubmittedWorkModal, setShowSubmittedWorkModal] = useState(false);
+  const [selectedSubmittedWork, setSelectedSubmittedWork] = useState<any>(null);
+  
+  // State for mobile slider
+  const [currentOrderIndex, setCurrentOrderIndex] = useState(0);
+  const [currentProfileIndex, setCurrentProfileIndex] = useState(0);
+  
+  // Helper functions for slider navigation
+  const nextOrder = () => {
+    const inProgressOrders = orders.filter(order => order.status === 'in_progress');
+    setCurrentOrderIndex((prev) => (prev + 1) % inProgressOrders.length);
+  };
+  
+  const prevOrder = () => {
+    const inProgressOrders = orders.filter(order => order.status === 'in_progress');
+    setCurrentOrderIndex((prev) => (prev - 1 + inProgressOrders.length) % inProgressOrders.length);
+  };
+  
+  const nextProfile = () => {
+    setCurrentProfileIndex((prev) => (prev + 1) % inProgressProfiles.length);
+  };
+  
+  const prevProfile = () => {
+    setCurrentProfileIndex((prev) => (prev - 1 + inProgressProfiles.length) % inProgressProfiles.length);
+  };
+  
+  // Reset slider indices when data changes
+  useEffect(() => {
+    setCurrentOrderIndex(0);
+  }, [orders]);
+  
+  useEffect(() => {
+    setCurrentProfileIndex(0);
+  }, [inProgressProfiles]);
 
   // Update tab in URL when activeTab changes
   useEffect(() => {
@@ -247,6 +312,99 @@ export default function CreatorDashboardPage() {
     console.error(`API Error (${status}): ${errorMsg}`);
     return errorMsg;
   };
+
+  // Fetch in-progress profiles
+  const fetchInProgressProfiles = async () => {
+    try {
+      setLoadingProfiles(true);
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+      const response = await fetch(`${API_BASE_URL}/creators/in-progress-profiles`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include'
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setInProgressProfiles(data.data || []);
+      }
+    } catch (err: any) {
+      console.error('Error fetching in-progress profiles:', err);
+    } finally {
+      setLoadingProfiles(false);
+    }
+  };
+
+  // Fetch submitted work data
+  const fetchSubmittedWork = async () => {
+    try {
+      setLoadingSubmittedWork(true);
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+      const response = await fetch(`${API_BASE_URL}/creators/submitted-work`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include'
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const workData = data.data || [];
+        setSubmittedWork(workData);
+        // Store in localStorage for persistence
+        localStorage.setItem('submittedWork', JSON.stringify(workData));
+      }
+    } catch (err: any) {
+      console.error('Error fetching submitted work:', err);
+      // Fallback to localStorage if API fails
+      const storedWork = localStorage.getItem('submittedWork');
+      if (storedWork) {
+        try {
+          setSubmittedWork(JSON.parse(storedWork));
+        } catch (parseErr) {
+          console.error('Error parsing stored submitted work:', parseErr);
+        }
+      }
+    } finally {
+      setLoadingSubmittedWork(false);
+    }
+  };
+
+  // Add new submitted work to local storage
+  const addSubmittedWork = (newWork: any) => {
+    console.log('Adding new submitted work:', newWork);
+    const currentWork = [...submittedWork, newWork];
+    console.log('Updated submitted work array:', currentWork);
+    setSubmittedWork(currentWork);
+    localStorage.setItem('submittedWork', JSON.stringify(currentWork));
+    console.log('Stored in localStorage:', localStorage.getItem('submittedWork'));
+  };
+
+  // Load submitted work from localStorage on component mount
+  useEffect(() => {
+    const storedWork = localStorage.getItem('submittedWork');
+    console.log('Loading from localStorage:', storedWork);
+    if (storedWork) {
+      try {
+        const parsedWork = JSON.parse(storedWork);
+        console.log('Parsed submitted work:', parsedWork);
+        setSubmittedWork(parsedWork);
+      } catch (err) {
+        console.error('Error loading stored submitted work:', err);
+      }
+    }
+  }, []);
 
   // Function to fetch dashboard data
   const fetchDashboardData = async () => {
@@ -393,6 +551,12 @@ export default function CreatorDashboardPage() {
           setCreatorId(dashboardData.data.userId);
         }
       }
+
+      // Fetch in-progress profiles
+      await fetchInProgressProfiles();
+
+      // Fetch submitted work
+      await fetchSubmittedWork();
 
       setError(null);
     } catch (error) {
@@ -662,17 +826,42 @@ export default function CreatorDashboardPage() {
       }
 
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
-      const response = await fetch(`${API_BASE_URL}/orders/${orderId}/status`, {
-        method: 'PUT',
+      const response = await fetch(`${API_BASE_URL}/orders/${orderId}/cancel`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ status: 'cancelled' })
+        body: JSON.stringify({ 
+          reason: reason,
+          amount: 0, // Default amount for now
+          method: 'original_payment', // Default method
+          notes: reason // Use reason as notes too
+        })
       });
 
       if (!response.ok) {
         const errorData = await response.json();
+        console.error('Cancel order error:', errorData);
+        
+        // Handle specific error cases
+        if (errorData.message && errorData.message.includes('cannot be cancelled')) {
+          // Order is already cancelled, update local state
+          setOrders(prevOrders => 
+            prevOrders.map(order => 
+              order._id === orderId 
+                ? { ...order, status: 'cancelled' }
+                : order
+            )
+          );
+          setOrderMessage({
+            id: Date.now().toString(),
+            type: 'success',
+            message: 'Order is already cancelled'
+          });
+          return;
+        }
+        
         throw new Error(errorData.message || 'Failed to reject order');
       }
 
@@ -715,16 +904,140 @@ export default function CreatorDashboardPage() {
     }
   };
 
+  // Fetch cancellation request data for an order
+  const fetchCancellationRequest = async (orderId: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+      const response = await fetch(`${API_BASE_URL}/cancel-requests/order/${orderId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && data.data) {
+          setCancellationRequest(data.data);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching cancellation request:', error);
+    }
+  };
+
   // Handle viewing order details
-  const handleViewOrderDetails = (order: Order) => {
+  const handleViewOrderDetails = async (order: Order) => {
     setSelectedOrder(order);
     setShowOrderDetail(true);
+    
+    // Fetch cancellation request data if available
+    await fetchCancellationRequest(order._id);
   };
 
   // Handle closing order details
   const handleCloseOrderDetails = () => {
     setShowOrderDetail(false);
     setSelectedOrder(null);
+    setCancellationRequest(null);
+  };
+
+
+  // Handle approving cancellation request
+  const handleApproveCancelRequest = async (cancelRequestId: string) => {
+    console.log('✅ Approving cancellation request:', cancelRequestId);
+    setIsProcessingCancelRequest(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('No authentication token');
+      
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+      const response = await fetch(`${API_BASE_URL}/cancel-requests/${cancelRequestId}/approve`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.log('❌ Backend error:', errorData);
+        
+        if (response.status === 404) {
+          toast.error('This notification is from an older version. Please ask the brand to create a new cancellation request to use the approve/reject features.');
+          return;
+        }
+        
+        throw new Error(errorData.message || 'Failed to approve cancellation request');
+      }
+      
+      // The banner will hide automatically when the notification context updates
+      
+      // Refresh dashboard data
+      await fetchDashboardData();
+      toast.success('Cancellation request approved successfully');
+      
+      // Refresh cancellation request data
+      if (selectedOrder) {
+        await fetchCancellationRequest(selectedOrder._id);
+      }
+    } catch (error: any) {
+      console.error('Error approving cancellation request:', error);
+      toast.error(error.message || 'Failed to approve cancellation request');
+    } finally {
+      setIsProcessingCancelRequest(false);
+    }
+  };
+
+  // Handle rejecting cancellation request
+  const handleRejectCancelRequest = async (cancelRequestId: string) => {
+    console.log('❌ Rejecting cancellation request:', cancelRequestId);
+    setIsProcessingCancelRequest(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('No authentication token');
+      
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+      const response = await fetch(`${API_BASE_URL}/cancel-requests/${cancelRequestId}/reject`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.log('❌ Backend error:', errorData);
+        
+        if (response.status === 404) {
+          toast.error('This notification is from an older version. Please ask the brand to create a new cancellation request to use the approve/reject features.');
+          return;
+        }
+        
+        throw new Error(errorData.message || 'Failed to reject cancellation request');
+      }
+      
+      // The banner will hide automatically when the notification context updates
+      
+      // Refresh dashboard data
+      await fetchDashboardData();
+      toast.success('Cancellation request rejected successfully');
+      
+      // Refresh cancellation request data
+      if (selectedOrder) {
+        await fetchCancellationRequest(selectedOrder._id);
+      }
+    } catch (error: any) {
+      console.error('Error rejecting cancellation request:', error);
+      toast.error(error.message || 'Failed to reject cancellation request');
+    } finally {
+      setIsProcessingCancelRequest(false);
+    }
   };
 
   // Load user data and fetch dashboard data on component mount
@@ -893,6 +1206,401 @@ export default function CreatorDashboardPage() {
               cancellingOrder={cancellingOrder}
               orderMessage={orderMessage}
             />
+            
+            {/* Work Submission Section */}
+            <div className="bg-white rounded-xl shadow-sm p-3 sm:p-6 border border-gray-100">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-3 sm:mb-4 gap-3">
+                <h3 className="text-sm sm:text-base md:text-lg lg:text-xl font-semibold text-gray-900">Work Submission</h3>
+                {/* <button
+                  onClick={() => setShowGeneralWorkModal(true)}
+                  className="inline-flex items-center px-3 sm:px-4 py-1.5 sm:py-2 border border-transparent text-xs sm:text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-150"
+                >
+                  <FileText className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                  Submit General Work
+                </button> */}
+              </div>
+              
+              {/* Submit Work for In-Progress Orders Section */}
+              {(() => {
+                const inProgressOrders = orders.filter(order => order.status === 'in_progress');
+                return (
+                  <div className="space-y-6">
+                    {inProgressOrders.length > 0 && (
+                      <div>
+                        <h4 className="text-sm sm:text-lg font-semibold text-gray-900 mb-2 sm:mb-4">Submit Work for In-Progress Orders</h4>
+                        <p className="text-gray-600 text-xs sm:text-sm mb-3 sm:mb-4">
+                          Select an order to submit work for:
+                        </p>
+                        
+                        {/* Desktop Grid View */}
+                        <div className="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {inProgressOrders.map((order) => (
+                            <div
+                              key={order._id}
+                              className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200 hover:border-blue-300 transition-all duration-200 hover:shadow-md"
+                            >
+                              <div className="flex items-center space-x-3 mb-3">
+                                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                                  {order.brandId?.brandImage ? (
+                                    <img
+                                      src={order.brandId.brandImage}
+                                      alt={order.brandId.brandName}
+                                      className="w-12 h-12 rounded-full object-cover"
+                                    />
+                                  ) : (
+                                    <span className="text-blue-600 font-semibold text-lg">
+                                      {order.brandId?.brandName?.charAt(0) || order.service?.charAt(0) || 'O'}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <h4 className="text-sm font-semibold text-gray-900 truncate">
+                                    {order.brandId?.brandName || order.service || 'Order'}
+                                  </h4>
+                                  <p className="text-xs text-gray-500 truncate">
+                                    Order #{order.orderID || order._id.slice(-6)}
+                                  </p>
+                                  {order.brandId?.brandUsername && (
+                                    <p className="text-xs text-gray-400 truncate">
+                                      @{order.brandId.brandUsername}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-medium text-gray-600">Status:</span>
+                                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                    In Progress
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-medium text-gray-600">Brand:</span>
+                                  <span className="text-xs text-gray-900 font-medium">
+                                    {order.brandId?.brandName || 'Unknown Brand'}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-medium text-gray-600">Amount:</span>
+                                  <span className="text-xs text-gray-900 font-medium">
+                                    ₹{order.totalAmount || 0}
+                                  </span>
+                                </div>
+                                {order.deliveryDate && (
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-medium text-gray-600">Delivery:</span>
+                                    <span className="text-xs text-gray-900">
+                                      {new Date(order.deliveryDate).toLocaleDateString()}
+                                    </span>
+                                  </div>
+                                )}
+                                {order.platform && (
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-medium text-gray-600">Platform:</span>
+                                    <span className="text-xs text-gray-900 capitalize">
+                                      {order.platform}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="mt-3 pt-3 border-t border-blue-200">
+                                <button 
+                                  onClick={() => {
+                                    setSubmittingOrder(order);
+                                    setShowSubmitWorkModal(true);
+                                  }}
+                                  className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-2 px-3 rounded-md transition-colors duration-200"
+                                >
+                                  Submit Work
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        
+                        {/* Mobile Slider View */}
+                        <div className="md:hidden">
+                          <div className="relative">
+                            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-3 border border-blue-200">
+                              {inProgressOrders[currentOrderIndex] && (
+                                <>
+                                  <div className="flex items-center space-x-2 mb-2">
+                                    <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                                      {inProgressOrders[currentOrderIndex].brandId?.brandImage ? (
+                                        <img
+                                          src={inProgressOrders[currentOrderIndex].brandId.brandImage}
+                                          alt={inProgressOrders[currentOrderIndex].brandId.brandName}
+                                          className="w-8 h-8 rounded-full object-cover"
+                                        />
+                                      ) : (
+                                        <span className="text-blue-600 font-semibold text-sm">
+                                          {inProgressOrders[currentOrderIndex].brandId?.brandName?.charAt(0) || inProgressOrders[currentOrderIndex].service?.charAt(0) || 'O'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className="text-xs font-semibold text-gray-900 truncate">
+                                        {inProgressOrders[currentOrderIndex].brandId?.brandName || inProgressOrders[currentOrderIndex].service || 'Order'}
+                                      </h4>
+                                      <p className="text-xs text-gray-500 truncate">
+                                        Order #{inProgressOrders[currentOrderIndex].orderID || inProgressOrders[currentOrderIndex]._id.slice(-6)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="space-y-1 mb-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-xs font-medium text-gray-600">Amount:</span>
+                                      <span className="text-xs text-gray-900 font-medium">
+                                        ₹{inProgressOrders[currentOrderIndex].totalAmount || 0}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-xs font-medium text-gray-600">Status:</span>
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                        In Progress
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <button 
+                                    onClick={() => {
+                                      setSubmittingOrder(inProgressOrders[currentOrderIndex]);
+                                      setShowSubmitWorkModal(true);
+                                    }}
+                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-1.5 px-3 rounded-md transition-colors duration-200"
+                                  >
+                                    Submit Work
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                            
+                            {/* Navigation Controls */}
+                            {inProgressOrders.length > 1 && (
+                              <div className="flex justify-between items-center mt-2">
+                                <button
+                                  onClick={prevOrder}
+                                  className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-800 transition-colors duration-200"
+                                >
+                                  <ChevronLeft className="w-4 h-4" />
+                                </button>
+                                <div className="flex space-x-1">
+                                  {inProgressOrders.map((_, index) => (
+                                    <button
+                                      key={index}
+                                      onClick={() => setCurrentOrderIndex(index)}
+                                      className={`w-2 h-2 rounded-full transition-colors duration-200 ${
+                                        index === currentOrderIndex ? 'bg-blue-600' : 'bg-gray-300'
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                                <button
+                                  onClick={nextOrder}
+                                  className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-800 transition-colors duration-200"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* In-Progress Profiles Section */}
+                    {loadingProfiles ? (
+                      <div className="text-center py-4 sm:py-8">
+                        <Loader2 className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600 mx-auto mb-2 sm:mb-4 animate-spin" />
+                        <p className="text-gray-500 text-xs sm:text-sm">Loading profiles...</p>
+                      </div>
+                    ) : inProgressProfiles.length > 0 ? (
+                      <div>
+                        <h4 className="text-sm sm:text-lg font-semibold text-gray-900 mb-2 sm:mb-4">Submit Work for In-Progress Profiles</h4>
+                        <p className="text-gray-600 text-xs sm:text-sm mb-3 sm:mb-4">
+                          Select a profile to submit work for verification:
+                        </p>
+                        
+                        {/* Desktop Grid View */}
+                        <div className="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {inProgressProfiles.map((profile) => (
+                            <div
+                              key={profile._id}
+                              onClick={() => {
+                                setSelectedProfile(profile);
+                                setShowGeneralWorkModal(true);
+                              }}
+                              className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-4 border border-green-200 hover:border-green-300 cursor-pointer transition-all duration-200 hover:shadow-md"
+                            >
+                              <div className="flex items-center space-x-3 mb-3">
+                                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                                  {profile.avatar ? (
+                                    <img
+                                      src={profile.avatar}
+                                      alt={profile.fullName}
+                                      className="w-12 h-12 rounded-full object-cover"
+                                    />
+                                  ) : (
+                                    <span className="text-green-600 font-semibold text-lg">
+                                      {profile.fullName?.charAt(0) || 'U'}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <h4 className="text-sm font-semibold text-gray-900 truncate">
+                                    {profile.fullName || 'Unknown User'}
+                                  </h4>
+                                  <p className="text-xs text-gray-500 truncate">
+                                    @{profile.username || 'unknown'}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-medium text-gray-600">Status:</span>
+                                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                    In Progress
+                                  </span>
+                                </div>
+                                {profile.category && (
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-medium text-gray-600">Category:</span>
+                                    <span className="text-xs text-gray-900 capitalize">
+                                      {profile.category}
+                                    </span>
+                                  </div>
+                                )}
+                                {profile.followers && (
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-xs font-medium text-gray-600">Followers:</span>
+                                    <span className="text-xs text-gray-900">
+                                      {profile.followers.toLocaleString()}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="mt-3 pt-3 border-t border-green-200">
+                                <button className="w-full bg-green-600 hover:bg-green-700 text-white text-xs font-medium py-2 px-3 rounded-md transition-colors duration-200">
+                                  Submit Work
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        
+                        {/* Mobile Slider View */}
+                        <div className="md:hidden">
+                          <div className="relative">
+                            <div 
+                              onClick={() => {
+                                setSelectedProfile(inProgressProfiles[currentProfileIndex]);
+                                setShowGeneralWorkModal(true);
+                              }}
+                              className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-3 border border-green-200 cursor-pointer transition-all duration-200 hover:shadow-md"
+                            >
+                              {inProgressProfiles[currentProfileIndex] && (
+                                <>
+                                  <div className="flex items-center space-x-2 mb-2">
+                                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                                      {inProgressProfiles[currentProfileIndex].avatar ? (
+                                        <img
+                                          src={inProgressProfiles[currentProfileIndex].avatar}
+                                          alt={inProgressProfiles[currentProfileIndex].fullName}
+                                          className="w-8 h-8 rounded-full object-cover"
+                                        />
+                                      ) : (
+                                        <span className="text-green-600 font-semibold text-sm">
+                                          {inProgressProfiles[currentProfileIndex].fullName?.charAt(0) || 'U'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className="text-xs font-semibold text-gray-900 truncate">
+                                        {inProgressProfiles[currentProfileIndex].fullName || 'Unknown User'}
+                                      </h4>
+                                      <p className="text-xs text-gray-500 truncate">
+                                        @{inProgressProfiles[currentProfileIndex].username || 'unknown'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="space-y-1 mb-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-xs font-medium text-gray-600">Status:</span>
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                        In Progress
+                                      </span>
+                                    </div>
+                                    {inProgressProfiles[currentProfileIndex].followers && (
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-xs font-medium text-gray-600">Followers:</span>
+                                        <span className="text-xs text-gray-900">
+                                          {inProgressProfiles[currentProfileIndex].followers.toLocaleString()}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <button className="w-full bg-green-600 hover:bg-green-700 text-white text-xs font-medium py-1.5 px-3 rounded-md transition-colors duration-200">
+                                    Submit Work
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                            
+                            {/* Navigation Controls */}
+                            {inProgressProfiles.length > 1 && (
+                              <div className="flex justify-between items-center mt-2">
+                                <button
+                                  onClick={prevProfile}
+                                  className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-800 transition-colors duration-200"
+                                >
+                                  <ChevronLeft className="w-4 h-4" />
+                                </button>
+                                <div className="flex space-x-1">
+                                  {inProgressProfiles.map((_, index) => (
+                                    <button
+                                      key={index}
+                                      onClick={() => setCurrentProfileIndex(index)}
+                                      className={`w-2 h-2 rounded-full transition-colors duration-200 ${
+                                        index === currentProfileIndex ? 'bg-green-600' : 'bg-gray-300'
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                                <button
+                                  onClick={nextProfile}
+                                  className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-800 transition-colors duration-200"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                    
+                    {/* No Work Available Message */}
+                    {inProgressOrders.length === 0 && inProgressProfiles.length === 0 && (
+                      <div className="text-center py-4 sm:py-8">
+                        <div className="mx-auto w-12 h-12 sm:w-16 sm:h-16 bg-gray-100 rounded-full flex items-center justify-center mb-3 sm:mb-4">
+                          <FileText className="w-6 h-6 sm:w-8 sm:h-8 text-gray-400" />
+                        </div>
+                        <h4 className="text-sm sm:text-lg font-medium text-gray-900 mb-2">No Work to Submit</h4>
+                        <p className="text-gray-500 text-xs sm:text-sm mb-3 sm:mb-4">
+                          No orders or profiles are currently in progress. Submit general work or wait for new assignments.
+                        </p>
+                        <button
+                          onClick={() => setShowGeneralWorkModal(true)}
+                          className="inline-flex items-center px-4 sm:px-6 py-2 sm:py-3 border border-transparent text-xs sm:text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-150"
+                        >
+                          <FileText className="w-4 h-4 sm:w-5 sm:h-5 mr-1 sm:mr-2" />
+                          Submit General Work
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
             {creatorId && (
               <CreatorReviews 
                 creatorId={creatorId} 
@@ -936,6 +1644,195 @@ export default function CreatorDashboardPage() {
             cancellingOrder={cancellingOrder}
             orderMessage={orderMessage}
           />
+        );
+      case 'work-submission':
+        // Filter orders with in_progress status
+        console.log('=== WORK SUBMISSION DEBUG ===');
+        console.log('All orders:', orders);
+        console.log('Orders length:', orders?.length || 0);
+        console.log('Order statuses:', orders?.map(o => ({ id: o._id, status: o.status })) || []);
+        
+        const inProgressOrders = orders.filter(order => {
+          const isInProgress = order.status === 'in_progress';
+          console.log(`Order ${order._id}: status="${order.status}" -> in_progress=${isInProgress}`);
+          return isInProgress;
+        });
+        
+        const pendingOrders = orders.filter(order => order.status === 'pending');
+        console.log('Pending orders that can be accepted:', pendingOrders);
+        
+        console.log('Filtered in-progress orders:', inProgressOrders);
+        console.log('=== END DEBUG ===');
+        
+        return (
+          <div className="space-y-6">
+            {/* Submit New Work Section */}
+            <div className="bg-white rounded-xl shadow-sm p-3 sm:p-4 md:p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-3 sm:mb-4">
+                <h3 className="text-base sm:text-lg font-semibold text-gray-900">Submit New Work</h3>
+              </div>
+              
+              {loading ? (
+                <div className="text-center py-4 sm:py-6">
+                  <Loader2 className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600 mx-auto mb-2 sm:mb-4 animate-spin" />
+                  <p className="text-gray-500 text-xs sm:text-sm">Loading orders...</p>
+                </div>
+              ) : (
+                <div className="space-y-3 sm:space-y-4">
+                  {(inProgressOrders.length > 0 || pendingOrders.length > 0) ? (
+                <div className="space-y-6">
+                  {/* In-Progress Orders Section */}
+                  {inProgressOrders.length > 0 && (
+                    <div>
+                      <h4 className="text-sm sm:text-base font-semibold text-gray-900 mb-2 sm:mb-3">Submit Work for In-Progress Orders</h4>
+                      <p className="text-gray-600 text-xs sm:text-sm mb-3 sm:mb-4">
+                        Select an order to submit work for:
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                        {inProgressOrders.map((order) => (
+                      <div
+                        key={order._id}
+                        className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200 hover:border-blue-300 transition-all duration-200 hover:shadow-md"
+                      >
+                            <div className="flex items-center space-x-3 mb-3">
+                              <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                                {order.brandId?.brandImage ? (
+                                  <img
+                                    src={order.brandId.brandImage}
+                                    alt={order.brandId.brandName}
+                                    className="w-12 h-12 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-blue-600 font-semibold text-lg">
+                                    {order.brandId?.brandName?.charAt(0) || order.service?.charAt(0) || 'O'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-semibold text-gray-900 truncate">
+                                  {order.brandId?.brandName || order.service || 'Order'}
+                                </h4>
+                                <p className="text-xs text-gray-500 truncate">
+                                  Order #{order.orderID || order._id.slice(-6)}
+                                </p>
+                                {order.brandId?.brandUsername && (
+                                  <p className="text-xs text-gray-400 truncate">
+                                    @{order.brandId.brandUsername}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-gray-600">Status:</span>
+                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                              In Progress
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-gray-600">Brand:</span>
+                            <span className="text-xs text-gray-900 font-medium">
+                              {order.brandId?.brandName || 'Unknown Brand'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-gray-600">Amount:</span>
+                            <span className="text-xs text-gray-900 font-medium">
+                              ₹{order.totalAmount || 0}
+                            </span>
+                          </div>
+                          {order.deliveryDate && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium text-gray-600">Delivery:</span>
+                              <span className="text-xs text-gray-900">
+                                {new Date(order.deliveryDate).toLocaleDateString()}
+                              </span>
+                            </div>
+                          )}
+                          {order.platform && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium text-gray-600">Platform:</span>
+                              <span className="text-xs text-gray-900 capitalize">
+                                {order.platform}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-3 pt-3 border-t border-blue-200">
+                          <button 
+                            onClick={() => {
+                              setSubmittingOrder(order);
+                              setShowSubmitWorkModal(true);
+                            }}
+                            className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium py-2 px-3 rounded-md transition-colors duration-200"
+                          >
+                            Submit Work
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                  )}
+                  
+                </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {/* Show all orders for debugging */}
+                      {orders && orders.length > 0 ? (
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <h4 className="text-sm font-semibold text-blue-800 mb-2">All Available Orders (Debug):</h4>
+                          <div className="space-y-2">
+                            {orders.map((order) => (
+                              <div key={order._id} className="text-xs text-blue-700 bg-white p-2 rounded border">
+                                <strong>ID:</strong> {order._id.slice(-6)} | 
+                                <strong> Status:</strong> {order.status} | 
+                                <strong> Service:</strong> {order.service || 'N/A'} |
+                                <strong> OrderID:</strong> {order.orderID || 'N/A'}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                      
+                      <div className="text-center py-8">
+                        <div className="mx-auto w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                          <FileText className="w-8 h-8 text-gray-400" />
+                        </div>
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">No In-Progress Orders</h4>
+                        <p className="text-gray-500 text-sm mb-4">
+                          No orders are currently in progress. Submit general work or wait for new assignments.
+                        </p>
+                        <button
+                          onClick={() => setShowGeneralWorkModal(true)}
+                          className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-150"
+                        >
+                          <FileText className="w-5 h-5 mr-2" />
+                          Submit General Work
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Submitted Work History */}
+            <div className="bg-white rounded-xl shadow-sm p-3 sm:p-4 md:p-6 border border-gray-100">
+              <div className="mb-3 sm:mb-4">
+                <h3 className="text-base sm:text-lg font-semibold text-gray-900">Submitted Work History</h3>
+              </div>
+              
+              <SubmittedWorkList
+                submittedWork={submittedWork}
+                loading={loadingSubmittedWork}
+                onViewWork={(work) => {
+                  setSelectedSubmittedWork(work);
+                  setShowSubmittedWorkModal(true);
+                }}
+              />
+            </div>
+          </div>
         );
       case 'quote-requests':
         return <QuoteRequestsList />;
@@ -985,7 +1882,7 @@ export default function CreatorDashboardPage() {
                 
                 <div className="bg-gray-50 rounded-lg p-4">
                   <div className="flex items-center mb-1">
-                    <DollarSign className="w-4 h-4 text-green-600 mr-1" />
+                    <span className="w-4 h-4 text-green-600 mr-1 text-lg font-bold">₹</span>
                     <h4 className="text-sm font-medium text-gray-700">Revenue Growth</h4>
                   </div>
                   <p className="text-xl font-bold text-gray-900">+{creatorMetrics?.monthlyGrowth?.earnings || 0}%</p>
@@ -997,7 +1894,7 @@ export default function CreatorDashboardPage() {
                     <Check className="w-4 h-4 text-purple-600 mr-1" />
                     <h4 className="text-sm font-medium text-gray-700">Completion Rate</h4>
                   </div>
-                  <p className="text-xl font-bold text-gray-900">98.2%</p>
+                  <p className="text-xl font-bold text-gray-900">{creatorMetrics?.completionRate?.value ? creatorMetrics.completionRate.value.toFixed(1) : '0.0'}%</p>
                   <p className="text-xs text-gray-500 mt-1">of projects delivered on time</p>
                 </div>
                 
@@ -1006,8 +1903,8 @@ export default function CreatorDashboardPage() {
                     <Star className="w-4 h-4 text-yellow-500 mr-1" />
                     <h4 className="text-sm font-medium text-gray-700">Average Rating</h4>
                   </div>
-                  <p className="text-xl font-bold text-gray-900">4.9</p>
-                  <p className="text-xs text-gray-500 mt-1">from {completedOrdersCount} reviews</p>
+                  <p className="text-xl font-bold text-gray-900">{creatorMetrics?.averageRating?.value ? creatorMetrics.averageRating.value.toFixed(1) : '0.0'}</p>
+                  <p className="text-xs text-gray-500 mt-1">from {creatorMetrics?.reviewsCount?.value || 0} reviews</p>
                 </div>
               </div>
             </div>
@@ -1028,6 +1925,7 @@ export default function CreatorDashboardPage() {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'orders', label: 'Orders', icon: <FileText className="w-5 h-5" /> },
+    { id: 'work-submission', label: 'Work Submission', icon: <FileText className="w-5 h-5" /> },
     { id: 'quote-requests', label: 'Quote Requests', icon: <MessageCircle className="w-5 h-5" /> },
     { id: 'reviews', label: 'Reviews', icon: <Star className="w-5 h-5" /> },
     { id: 'analytics', label: 'Analytics', icon: <Users className="w-5 h-5" /> },
@@ -1036,10 +1934,11 @@ export default function CreatorDashboardPage() {
   ];
 
   // Handle submitting work for approval
-  const handleSubmitWork = async (orderId: string, description: string, files: File[]) => {
+  const handleSubmitWork = async (orderId: string, title: string, description: string, files: File[]) => {
     try {
       setIsSubmittingWork(true);
       const formData = new FormData();
+      formData.append('title', title);
       formData.append('description', description);
       files.forEach(file => {
         formData.append('files', file);
@@ -1065,6 +1964,7 @@ export default function CreatorDashboardPage() {
                   status: 'delivered',
                   submittedWork: {
                     _id: response.data.submittedWork?._id || '', // <-- add this line
+                    title: title,
                     description: description,
                     files: response.data.files,
                     status: 'pending',
@@ -1084,13 +1984,29 @@ export default function CreatorDashboardPage() {
           message: 'Work submitted successfully! Waiting for client approval.'
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error submitting work:', error);
-      setOrderMessage({
-        id: orderId,
-        type: 'error',
-        message: 'Failed to submit work. Please try again.'
-      });
+      
+      // Handle specific error cases
+      if (error.response?.status === 400) {
+        // Order status is not 'in_progress' - refresh data and show appropriate message
+        setOrderMessage({
+          id: orderId,
+          type: 'error',
+          message: 'This order has already been submitted or is not in the correct status. Refreshing data...'
+        });
+        
+        // Refresh the orders data to get the latest status
+        setTimeout(() => {
+          fetchDashboardData();
+        }, 1000);
+      } else {
+        setOrderMessage({
+          id: orderId,
+          type: 'error',
+          message: 'Failed to submit work. Please try again.'
+        });
+      }
     } finally {
       setIsSubmittingWork(false);
       // Auto-dismiss the message after 5 seconds
@@ -1209,6 +2125,20 @@ export default function CreatorDashboardPage() {
             </p>
           </div>
           <div className="mt-3 md:mt-0 flex flex-col sm:flex-row gap-2 sm:gap-3 w-full md:w-auto">
+            <button
+              onClick={fetchDashboardData}
+              disabled={loading}
+              className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-1.5 sm:px-4 sm:py-2 md:px-5 md:py-2.5 border border-gray-200 shadow-sm text-xs sm:text-sm md:text-base font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 md:w-5 md:h-5 mr-2 animate-spin" />
+              ) : (
+                <svg className="w-4 h-4 md:w-5 md:h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              )}
+              Refresh
+            </button>
             <Link
               href="/messages"
               className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-1.5 sm:px-4 sm:py-2 md:px-5 md:py-2.5 border border-gray-200 shadow-sm text-xs sm:text-sm md:text-base font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
@@ -1224,6 +2154,136 @@ export default function CreatorDashboardPage() {
             </Link>
           </div>
           </div>
+        
+        {/* Cancellation Request Notification Banner */}
+        <CancellationNotificationBanner 
+          onOrderClick={(orderIdOrOrderNumber) => {
+            console.log('🎯 Order click handler called with:', orderIdOrOrderNumber);
+            console.log('📋 Available orders:', orders);
+            console.log('🔍 Searching for order with ID/Number:', orderIdOrOrderNumber);
+            
+            // First try to find by exact ID match
+            let order = orders.find(o => o._id === orderIdOrOrderNumber);
+            console.log('✅ Found order by ID:', order);
+            
+            // If not found by ID, try to find by order number
+            if (!order) {
+              console.log('🔍 Order not found by ID, trying to find by order number...');
+              order = orders.find(o => o.orderID === orderIdOrOrderNumber);
+              console.log('✅ Found order by order number:', order);
+            }
+            
+            // If still not found, show all orders for debugging
+            if (!order) {
+              console.log('🔍 Order not found by ID or order number');
+              console.log('📋 All available orders:');
+              orders.forEach((o, index) => {
+                console.log(`📦 Order ${index + 1}:`, {
+                  id: o._id,
+                  orderID: o.orderID,
+                  status: o.status,
+                  totalAmount: o.totalAmount
+                });
+              });
+            }
+            
+            if (order) {
+              console.log('📦 Order details:', {
+                id: order._id,
+                orderID: order.orderID,
+                status: order.status,
+                totalAmount: order.totalAmount,
+                service: order.service,
+                brandId: order.brandId,
+                creatorId: order.creatorId,
+                createdAt: order.createdAt,
+                updatedAt: order.updatedAt
+              });
+              console.log('🚀 Setting selected order and opening modal');
+              setSelectedOrder(order);
+              setShowOrderDetail(true);
+            } else {
+              console.log('❌ Order not found in orders list:', orderIdOrOrderNumber);
+              console.log('📋 Available order IDs:', orders.map(o => o._id));
+              console.log('📋 Available order numbers:', orders.map(o => o.orderID));
+            }
+          }}
+          onApproveCancelRequest={async (cancelRequestId) => {
+            console.log('✅ Approving cancellation request:', cancelRequestId);
+            try {
+              const token = localStorage.getItem('token');
+              if (!token) throw new Error('No authentication token');
+              
+              const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+              const response = await fetch(`${API_BASE_URL}/cancel-requests/${cancelRequestId}/approve`, {
+                method: 'PUT',
+                headers: {
+                  'Authorization': `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              });
+              
+              if (!response.ok) {
+                const errorData = await response.json();
+                console.log('❌ Backend error:', errorData);
+                
+                // If it's a 404, show a helpful message about the old notification
+                if (response.status === 404) {
+                  toast.error('This notification is from an older version. Please ask the brand to create a new cancellation request to use the approve/reject features.');
+                  return;
+                }
+                
+                throw new Error(errorData.message || 'Failed to approve cancellation request');
+              }
+              
+              // Refresh dashboard data
+              await fetchDashboardData();
+              toast.success('Cancellation request approved successfully');
+            } catch (error: any) {
+              console.error('Error approving cancellation request:', error);
+              toast.error(error.message || 'Failed to approve cancellation request');
+              throw error;
+            }
+          }}
+          onRejectCancelRequest={async (cancelRequestId) => {
+            console.log('❌ Rejecting cancellation request:', cancelRequestId);
+            try {
+              const token = localStorage.getItem('token');
+              if (!token) throw new Error('No authentication token');
+              
+              const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
+              const response = await fetch(`${API_BASE_URL}/cancel-requests/${cancelRequestId}/reject`, {
+                method: 'PUT',
+                headers: {
+                  'Authorization': `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              });
+              
+              if (!response.ok) {
+                const errorData = await response.json();
+                console.log('❌ Backend error:', errorData);
+                
+                // If it's a 404, show a helpful message about the old notification
+                if (response.status === 404) {
+                  toast.error('This notification is from an older version. Please ask the brand to create a new cancellation request to use the approve/reject features.');
+                  return;
+                }
+                
+                throw new Error(errorData.message || 'Failed to reject cancellation request');
+              }
+              
+              // Refresh dashboard data
+              await fetchDashboardData();
+              toast.success('Cancellation request rejected successfully');
+            } catch (error: any) {
+              console.error('Error rejecting cancellation request:', error);
+              toast.error(error.message || 'Failed to reject cancellation request');
+              throw error;
+            }
+          }}
+        />
+        
         {/* Error message display */}
         {error && (
           <div className="mb-4 sm:mb-6 bg-red-50 border border-red-200 text-red-800 px-2 sm:px-4 py-2 sm:py-3 rounded-md flex items-start">
@@ -1283,6 +2343,10 @@ export default function CreatorDashboardPage() {
           onCancelOrder={handleRejectOrder}
           acceptingOrder={acceptingOrder}
           cancellingOrder={cancellingOrder}
+          cancellationRequest={cancellationRequest}
+          onApproveCancelRequest={handleApproveCancelRequest}
+          onRejectCancelRequest={handleRejectCancelRequest}
+          isProcessingCancelRequest={isProcessingCancelRequest}
         />
       )}
 
@@ -1300,10 +2364,10 @@ export default function CreatorDashboardPage() {
         <SubmitWorkModal
           isOpen={showSubmitWorkModal}
           onClose={handleCloseSubmitWorkModal}
-          onSubmit={async (orderId, description, files) => {
+          onSubmit={async (orderId, title, description, files) => {
             setIsSubmittingWork(true);
             try {
-              await handleSubmitWork(orderId, description, files);
+              await handleSubmitWork(orderId, title, description, files);
             } finally {
               setIsSubmittingWork(false);
             }
@@ -1322,6 +2386,36 @@ export default function CreatorDashboardPage() {
           }}
         />
       )}
+
+      {/* General Work Submission Modal */}
+      <GeneralWorkSubmissionModal
+        isOpen={showGeneralWorkModal}
+        onClose={() => {
+          setShowGeneralWorkModal(false);
+          setSelectedProfile(null);
+        }}
+        isSubmitting={isSubmittingGeneralWork}
+        selectedProfile={selectedProfile}
+        onSuccess={(data) => {
+          console.log('General work submitted:', data);
+          setShowGeneralWorkModal(false);
+          setSelectedProfile(null);
+          // Add to local storage immediately
+          addSubmittedWork(data);
+          // Also refresh from API to get latest data
+          fetchSubmittedWork();
+        }}
+      />
+
+      {/* Submitted Work Modal */}
+      <SubmittedWorkModal
+        isOpen={showSubmittedWorkModal}
+        onClose={() => {
+          setShowSubmittedWorkModal(false);
+          setSelectedSubmittedWork(null);
+        }}
+        work={selectedSubmittedWork}
+      />
 
       {/* Error Popup */}
       <ErrorPopup

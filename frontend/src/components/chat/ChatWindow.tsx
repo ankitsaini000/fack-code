@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
-import { Send, Paperclip, Image, File, UserCircle2, DollarSign, ArrowLeft } from 'lucide-react';
+import { Send, Paperclip, Image, File, UserCircle2, ArrowLeft, Download, FileText, Video, Music, Archive } from 'lucide-react';
 import { useSocket } from '@/hooks/useSocket';
 import { getConversationMessages, sendMessage, sendMessageToCreator, markMessagesAsRead, getOffersByConversation } from '@/services/api';
 import { useRouter } from 'next/navigation';
@@ -32,10 +32,12 @@ interface ChatWindowProps {
     _id: string;
     fullName: string;
     avatar?: string;
+    username?: string;
   };
+  onMessageSent?: (conversationId: string, message: any) => void;
 }
 
-export default function ChatWindow({ conversationId, otherParticipant }: ChatWindowProps) {
+export default function ChatWindow({ conversationId, otherParticipant, onMessageSent }: ChatWindowProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -55,6 +57,56 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
   const { setUnreadCount } = useMessageStore();
   const [showOfferModal, setShowOfferModal] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+
+  // Helper function to get file icon based on file type
+  const getFileIcon = (fileType: string) => {
+    if (fileType.startsWith('image/')) return <Image className="w-4 h-4" />;
+    if (fileType.startsWith('video/')) return <Video className="w-4 h-4" />;
+    if (fileType.startsWith('audio/')) return <Music className="w-4 h-4" />;
+    if (fileType.includes('pdf') || fileType.includes('document') || fileType.includes('text')) return <FileText className="w-4 h-4" />;
+    if (fileType.includes('zip') || fileType.includes('rar') || fileType.includes('archive')) return <Archive className="w-4 h-4" />;
+    return <File className="w-4 h-4" />;
+  };
+
+  // Helper function to get file type color
+  const getFileTypeColor = (fileType: string) => {
+    if (fileType.startsWith('image/')) return 'text-blue-600 bg-blue-50 border-blue-200';
+    if (fileType.startsWith('video/')) return 'text-red-600 bg-red-50 border-red-200';
+    if (fileType.startsWith('audio/')) return 'text-green-600 bg-green-50 border-green-200';
+    if (fileType.includes('pdf')) return 'text-red-600 bg-red-50 border-red-200';
+    if (fileType.includes('document') || fileType.includes('text')) return 'text-blue-600 bg-blue-50 border-blue-200';
+    if (fileType.includes('zip') || fileType.includes('rar') || fileType.includes('archive')) return 'text-purple-600 bg-purple-50 border-purple-200';
+    return 'text-gray-600 bg-gray-50 border-gray-200';
+  };
+
+  // Helper function to format file size
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  // Function to handle file download
+  const handleFileDownload = async (fileUrl: string, fileName: string) => {
+    try {
+      const response = await fetch(fileUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName || 'download';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading file:', error);
+      // Fallback: open in new tab
+      window.open(fileUrl, '_blank');
+    }
+  };
 
   // Infer other participant's role if missing
   let otherRole = (otherParticipant as any).role;
@@ -85,7 +137,9 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
       // Listen for new messages
       socket.on('new_message', (message: Message) => {
         console.log('Received new message:', message);
+        console.log('Message conversation ID:', message.conversation, 'Current conversation ID:', conversationId);
         if (message.conversation === conversationId) {
+          console.log('Adding new message to chat:', message.content);
           setMessages(prev => {
             // Check if message already exists
             const exists = prev.some(m => m._id === message._id);
@@ -198,6 +252,11 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
       
       // Mark messages as read when chat window is opened
       await markMessagesAsReadOnOpen();
+      
+      // Scroll to bottom after messages are loaded
+      setTimeout(() => {
+        scrollToBottomImmediate();
+      }, 100);
     } catch (error) {
       console.error('Error fetching messages:', error);
     } finally {
@@ -216,7 +275,7 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
     }
   };
 
-  const handleOfferUpdate = (offerId: string, newStatus: string, message?: string) => {
+  const handleOfferUpdate = async (offerId: string, newStatus: string, message?: string) => {
     setOffers(prev => 
       prev.map(offer => 
         offer._id === offerId ? { ...offer, status: newStatus } : offer
@@ -226,6 +285,19 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
     // If there's a message to display, show it in the chat input
     if (message) {
       setNewMessage(message);
+    }
+
+    // If a counter offer was made, refresh messages to show the counter offer message
+    if (newStatus === 'countered') {
+      try {
+        const data = await getConversationMessages(conversationId);
+        setMessages(data);
+        setTimeout(() => {
+          scrollToBottomImmediate();
+        }, 100);
+      } catch (error) {
+        console.error('Error fetching messages after counter offer:', error);
+      }
     }
   };
 
@@ -307,6 +379,19 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
         setMessages(prev => [...prev, newMessageObj]);
         scrollToBottom();
 
+        // Call the global function to update conversation list
+        if ((window as any).updateConversationList) {
+          (window as any).updateConversationList(conversationId, newMessageObj);
+        }
+
+        // Dispatch custom event for message sent
+        const messageSentEvent = new CustomEvent('messageSent', {
+          detail: { conversationId, message: newMessageObj }
+        });
+        window.dispatchEvent(messageSentEvent);
+
+        // Removed aggressive refresh to prevent page reload issues
+
         // Emit message sent event
         if (socket) {
           socket.emit('message_sent', {
@@ -379,12 +464,50 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
   };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ 
+        behavior: 'smooth',
+        block: 'end',
+        inline: 'nearest'
+      });
+    }
   };
 
+  // More aggressive scroll to bottom for initial load
+  const scrollToBottomImmediate = () => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ 
+        behavior: 'auto',
+        block: 'end',
+        inline: 'nearest'
+      });
+    }
+  };
+
+  // Auto-scroll to bottom when messages change
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Auto-scroll to bottom when conversation changes (new chat opened)
+  useEffect(() => {
+    if (messages.length > 0) {
+      // Use immediate scroll for conversation changes
+      setTimeout(() => {
+        scrollToBottomImmediate();
+      }, 100);
+    }
+  }, [conversationId]);
+
+  // Auto-scroll to bottom when messages are initially loaded
+  useEffect(() => {
+    if (!loading && messages.length > 0) {
+      // Use immediate scroll for initial load
+      setTimeout(() => {
+        scrollToBottomImmediate();
+      }, 200);
+    }
+  }, [loading, messages.length]);
 
   // Update input to handle typing
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -395,10 +518,16 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
   const handleViewProfile = () => {
     const username = (otherParticipant as any).username;
     if (username) {
+      let profileUrl = '';
       if (otherRole === 'brand') {
-        router.push(`/brand/${username}`);
+        profileUrl = `/brand/${username}`;
       } else if (otherRole === 'creator') {
-        router.push(`/creator/${username}`);
+        profileUrl = `/creator/${username}`;
+      }
+      
+      if (profileUrl) {
+        // Open profile in new tab
+        window.open(profileUrl, '_blank', 'noopener,noreferrer');
       }
     } else {
       alert('No username found for this user!');
@@ -415,6 +544,7 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
+
 
   // Modal for file preview (mobile only)
   const FilePreviewModal = () => {
@@ -569,16 +699,86 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
                     : 'bg-white text-gray-900 rounded-bl-md border border-gray-100'}
                 `}
               >
+                {/* Image Display */}
                 {item.type === 'image' && item.fileUrl ? (
-                  <img
-                    src={item.fileUrl}
-                    alt={item.content || 'Shared image'}
-                    className="rounded-lg shadow-sm w-full max-w-[90vw] sm:max-w-xs max-h-60 object-contain mb-1"
-                    onError={e => (e.currentTarget.style.display = 'none')}
-                  />
+                  <div className="mb-2">
+                    <img
+                      src={item.fileUrl}
+                      alt={item.content || 'Shared image'}
+                      className="rounded-lg shadow-sm w-full max-w-[90vw] sm:max-w-xs max-h-60 object-contain mb-2 cursor-pointer"
+                      onError={e => (e.currentTarget.style.display = 'none')}
+                      onClick={() => window.open(item.fileUrl, '_blank')}
+                    />
+                    {item.fileName && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs opacity-75 truncate">{item.fileName}</span>
+                        <button
+                          onClick={() => handleFileDownload(item.fileUrl!, item.fileName!)}
+                          className={`p-1 rounded-full transition-colors ${
+                            item.sender._id === user?._id
+                              ? 'hover:bg-purple-700 text-purple-200 hover:text-white'
+                              : 'hover:bg-gray-100 text-gray-500 hover:text-gray-700'
+                          }`}
+                          title="Download image"
+                        >
+                          <Download className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ) : null}
-                <div>{item.content}</div>
-                <div className="text-[10px] text-gray-300 text-right mt-1">
+
+                {/* File Display */}
+                {item.type === 'file' && item.fileUrl && item.fileName ? (
+                  <div className={`mb-2 p-3 rounded-lg border-2 ${
+                    item.sender._id === user?._id
+                      ? 'bg-purple-700 border-purple-500'
+                      : getFileTypeColor(item.fileType || '')
+                  }`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`p-2 rounded-lg ${
+                        item.sender._id === user?._id
+                          ? 'bg-purple-600 text-purple-200'
+                          : 'bg-white'
+                      }`}>
+                        {getFileIcon(item.fileType || '')}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className={`font-semibold text-sm truncate ${
+                          item.sender._id === user?._id ? 'text-white' : 'text-gray-900'
+                        }`}>
+                          {item.fileName}
+                        </div>
+                        <div className={`text-xs ${
+                          item.sender._id === user?._id ? 'text-purple-200' : 'text-gray-500'
+                        }`}>
+                          {item.fileType?.split('/')[1]?.toUpperCase() || 'FILE'}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleFileDownload(item.fileUrl!, item.fileName!)}
+                        className={`p-2 rounded-full transition-all duration-200 ${
+                          item.sender._id === user?._id
+                            ? 'bg-purple-600 hover:bg-purple-500 text-white'
+                            : 'bg-blue-500 hover:bg-blue-600 text-white'
+                        } hover:scale-105 active:scale-95`}
+                        title="Download file"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Text Content */}
+                {item.content && (
+                  <div className={item.fileUrl ? 'mt-1' : ''}>{item.content}</div>
+                )}
+
+                {/* Timestamp */}
+                <div className={`text-[10px] text-right mt-1 ${
+                  item.sender._id === user?._id ? 'text-purple-200' : 'text-gray-400'
+                }`}>
                   {new Date(item.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </div>
               </div>
@@ -605,8 +805,8 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
             className="hidden"
           />
           
-          {/* Make Offer Button - First (Dollar Icon) */}
-          {(user?.role === 'brand' || user?.role === 'creator') && (
+          {/* Make Offer Button - First (Dollar Icon) - Only for Brands */}
+          {user?.role === 'brand' && (
             <button
               type="button"
               onClick={() => setShowOfferModal(true)}
@@ -615,7 +815,7 @@ export default function ChatWindow({ conversationId, otherParticipant }: ChatWin
               disabled={isUploading}
             >
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gradient-to-r from-green-100 to-emerald-100 hover:from-green-200 hover:to-emerald-200">
-                <DollarSign className="w-4 h-4 text-green-600" />
+                <span className="text-green-600 font-bold text-lg">₹</span>
               </span>
             </button>
           )}

@@ -73,6 +73,9 @@ router.get('/admin/suspended', creatorController.getSuspendedCreators);
 // Order related routes (requires creator role)
 router.post('/orders/:orderId/accept', protect, authorize(['creator']), creatorController.acceptOrder);
 
+// Submitted work routes (requires creator role)
+router.get('/submitted-work', protect, authorize(['creator']), creatorController.getSubmittedWork);
+
 router.post('/upload-profile-image', protect, upload.single('profileImage'), creatorController.uploadProfileImage);
 router.post('/force-update-completeness', protect, creatorController.forceUpdateCompleteness);
 

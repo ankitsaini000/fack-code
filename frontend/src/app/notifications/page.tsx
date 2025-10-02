@@ -68,6 +68,13 @@ export default function NotificationsPage() {
       }
     } else if (notification.type === 'promotion') {
       router.push('/available-promotions');
+    } else if (notification.type === 'cancel_request') {
+      // Redirect to creator dashboard for cancellation requests
+      if (user?.role === 'creator') {
+        router.push('/creator-dashboard');
+      } else {
+        router.push('/dashboard');
+      }
     }
     // Add more navigation logic for other notification types as needed
   };
@@ -96,6 +103,8 @@ export default function NotificationsPage() {
         return '🎯';
       case 'quote_request':
         return '📋';
+      case 'cancel_request':
+        return '❌';
       default:
         return '🔔';
     }

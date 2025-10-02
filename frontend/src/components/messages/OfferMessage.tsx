@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DollarSign, Clock, Calendar, CheckCircle, XCircle, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react';
+import { DollarSign, Clock, Calendar, CheckCircle, XCircle, MessageSquare, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { acceptOffer, rejectOffer, counterOffer, createOffer } from '@/services/api';
 import { toast } from 'react-toastify';
 import { useRouter } from 'next/navigation';
@@ -114,6 +114,15 @@ export default function OfferMessage({ offer, isSent, currentUserId, onOfferUpda
       toast.success('Counter offer sent!');
       onOfferUpdate?.(offer._id, 'countered');
       setShowCounterForm(false);
+      
+      // Reset counter form data
+      setCounterData({
+        price: offer.price,
+        deliveryTime: offer.deliveryTime,
+        revisions: offer.revisions,
+        terms: offer.terms,
+        message: ''
+      });
     } catch (error: any) {
       toast.error(error.message || 'Failed to send counter offer');
     } finally {
@@ -124,25 +133,37 @@ export default function OfferMessage({ offer, isSent, currentUserId, onOfferUpda
   const handleAcceptCounter = async () => {
     try {
       setLoading(true);
-      // Create a new offer based on the counter offer terms
-      const counterOfferData = {
-        conversationId: offer.conversationId,
-        recipientId: offer.senderId._id,
-        type: offer.type === 'brand_to_creator' ? 'creator_to_brand' : 'brand_to_creator',
+      
+      // Accept the counter offer
+      await acceptOffer(offer._id);
+      toast.success('Counter offer accepted! Redirecting to checkout...');
+      onOfferUpdate?.(offer._id, 'accepted');
+      
+      // Prepare checkout data with counter offer terms
+      const checkoutData = {
         service: offer.service,
         description: offer.description,
-        price: offer.counterOffer!.price,
+        price: offer.counterOffer!.price, // Use counter offer price
         currency: offer.currency,
-        deliveryTime: offer.counterOffer!.deliveryTime,
-        revisions: offer.counterOffer!.revisions,
+        deliveryTime: offer.counterOffer!.deliveryTime, // Use counter offer delivery time
+        revisions: offer.counterOffer!.revisions, // Use counter offer revisions
         deliverables: offer.deliverables,
-        terms: offer.counterOffer!.terms || offer.terms,
-        validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() // 7 days
+        terms: offer.counterOffer!.terms || offer.terms, // Use counter offer terms
+        offerId: offer._id,
+        conversationId: offer.conversationId,
+        creatorId: getRecipientId(offer.recipientId),
+        creatorName: offer.recipientId.fullName,
+        creatorUsername: offer.recipientId.username,
+        creatorAvatar: offer.recipientId.avatar
       };
+
+      console.log('Checkout data for counter offer:', checkoutData);
       
-      await createOffer(counterOfferData);
-      toast.success('Counter offer accepted! New offer created.');
-      onOfferUpdate?.(offer._id, 'accepted');
+      // Store checkout data in localStorage for the checkout page to access
+      localStorage.setItem('checkoutData', JSON.stringify(checkoutData));
+      
+      // Redirect to checkout page with offerId in URL
+      router.push(`/checkout?offerId=${offer._id}`);
     } catch (error: any) {
       toast.error(error.message || 'Failed to accept counter offer');
     } finally {
@@ -255,48 +276,62 @@ export default function OfferMessage({ offer, isSent, currentUserId, onOfferUpda
 
         {/* Action Buttons */}
         {canAct && (
-          <div className="flex gap-1 md:gap-3 mt-2 md:mt-4">
-            <button
-              onClick={handleAccept}
-              disabled={loading}
-              className="px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl"
-            >
-              {loading ? 'Accepting...' : 'Accept'}
-            </button>
-            <button
-              onClick={handleReject}
-              disabled={loading}
-              className="px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl"
-            >
-              {loading ? 'Rejecting...' : 'Reject'}
-            </button>
+          <div className="space-y-2 mt-2 md:mt-4">
+            <div className="flex gap-1 md:gap-3">
+              <button
+                onClick={handleAccept}
+                disabled={loading}
+                className="flex-1 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98]"
+              >
+                {loading ? 'Accepting...' : '✓ Accept Offer'}
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={loading}
+                className="flex-1 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98]"
+              >
+                {loading ? 'Rejecting...' : '✕ Reject'}
+              </button>
+            </div>
             <button
               onClick={() => setShowCounterForm(!showCounterForm)}
               disabled={loading}
-              className="px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl"
+              className="w-full px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
             >
-              Counter
+              <MessageSquare className="w-3 h-3 md:w-4 md:h-4" />
+              {showCounterForm ? 'Hide Counter Offer' : '🔄 Send Counter Offer'}
             </button>
           </div>
         )}
 
-        {/* Accept Counter Button - shown when there's a counter offer and user is the original sender */}
+        {/* Accept Counter Button - shown when there's a counter offer and user is the original sender (Brand) */}
         {offer.counterOffer && offer.senderId._id === currentUserId && offer.status === 'countered' && (
-          <div className="flex gap-1 md:gap-3 mt-2 md:mt-4">
-            <button
-              onClick={handleAcceptCounter}
-              disabled={loading}
-              className="px-2 md:px-4 py-1.5 md:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs md:text-sm font-bold transition-colors disabled:opacity-50 shadow-md"
-            >
-              {loading ? 'Accepting Counter...' : 'Accept Counter'}
-            </button>
-            <button
-              onClick={handleReject}
-              disabled={loading}
-              className="px-2 md:px-4 py-1.5 md:py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs md:text-sm font-bold transition-colors disabled:opacity-50 shadow-md"
-            >
-              {loading ? 'Rejecting...' : 'Reject'}
-            </button>
+          <div className="mt-2 md:mt-4 p-3 md:p-4 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border-2 border-blue-300 shadow-lg">
+            <div className="flex items-center gap-2 mb-3">
+              <MessageSquare className="w-5 h-5 text-blue-600" />
+              <h4 className="font-bold text-blue-900 text-sm md:text-base">Counter Offer Received</h4>
+            </div>
+            <p className="text-xs md:text-sm text-blue-800 mb-3">
+              The creator has sent you a counter offer with new terms. Review and decide:
+            </p>
+            <div className="flex gap-1 md:gap-3">
+              <button
+                onClick={handleAcceptCounter}
+                disabled={loading}
+                className="flex-1 px-2 md:px-4 py-2 md:py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <CheckCircle className="w-4 h-4" />
+                {loading ? 'Accepting...' : '✓ Accept Counter Offer'}
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={loading}
+                className="flex-1 px-2 md:px-4 py-2 md:py-2.5 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <XCircle className="w-4 h-4" />
+                {loading ? 'Rejecting...' : '✕ Reject Counter'}
+              </button>
+            </div>
           </div>
         )}
 
@@ -343,48 +378,83 @@ export default function OfferMessage({ offer, isSent, currentUserId, onOfferUpda
 
         {/* Counter Offer Form */}
         {showCounterForm && canAct && (
-          <div className="mt-2 md:mt-4 p-2 md:p-4 bg-gradient-to-br from-gray-50 to-blue-50 rounded-lg border-2 border-blue-200 shadow-lg">
-            <div className="grid grid-cols-2 gap-2 md:gap-4 mb-2 md:mb-4">
-              <div>
-                <label className="block text-xs md:text-sm font-bold text-gray-800 mb-1 md:mb-2">Price</label>
-                <input
-                  type="number"
-                  value={counterData.price}
-                  onChange={(e) => setCounterData(prev => ({ ...prev, price: Number(e.target.value) }))}
-                  className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-medium"
-                />
+          <div className="mt-2 md:mt-4 p-3 md:p-4 bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl border-2 border-orange-300 shadow-lg">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center">
+                <MessageSquare className="w-5 h-5 text-white" />
               </div>
               <div>
-                <label className="block text-xs md:text-sm font-bold text-gray-800 mb-1 md:mb-2">Delivery (days)</label>
-                <input
-                  type="number"
-                  value={counterData.deliveryTime}
-                  onChange={(e) => setCounterData(prev => ({ ...prev, deliveryTime: Number(e.target.value) }))}
-                  className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-medium"
-                />
+                <h4 className="font-bold text-orange-900 text-sm md:text-base">Propose Counter Offer</h4>
+                <p className="text-xs text-orange-700">Negotiate better terms</p>
               </div>
             </div>
-            <div className="mb-2 md:mb-4">
-              <label className="block text-xs md:text-sm font-bold text-gray-800 mb-1 md:mb-2">Message</label>
+            
+            <div className="bg-white/70 backdrop-blur-sm p-2 md:p-3 rounded-lg mb-3 border border-orange-200">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    💰 Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    value={counterData.price}
+                    onChange={(e) => setCounterData(prev => ({ ...prev, price: Number(e.target.value) }))}
+                    className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-semibold"
+                    placeholder="New price"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    ⏱️ Delivery (days) *
+                  </label>
+                  <input
+                    type="number"
+                    value={counterData.deliveryTime}
+                    onChange={(e) => setCounterData(prev => ({ ...prev, deliveryTime: Number(e.target.value) }))}
+                    className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-semibold"
+                    placeholder="Days"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    🔄 Revisions
+                  </label>
+                  <input
+                    type="number"
+                    value={counterData.revisions}
+                    onChange={(e) => setCounterData(prev => ({ ...prev, revisions: Number(e.target.value) }))}
+                    className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-semibold"
+                    placeholder="Count"
+                  />
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-3">
+              <label className="block text-xs font-bold text-gray-800 mb-1">
+                💬 Message (Optional)
+              </label>
               <textarea
                 value={counterData.message}
                 onChange={(e) => setCounterData(prev => ({ ...prev, message: e.target.value }))}
-                placeholder="Add a message to your counter offer..."
+                placeholder="Explain why you're proposing these new terms..."
                 rows={2}
-                className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-medium"
+                className="w-full px-2 md:px-3 py-1.5 md:py-2 text-xs md:text-sm border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 font-medium resize-none"
               />
             </div>
+            
             <div className="flex gap-1 md:gap-3">
               <button
                 onClick={handleCounter}
                 disabled={loading}
-                className="px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl"
+                className="flex-1 px-2 md:px-4 py-2 md:py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
               >
-                {loading ? 'Sending...' : 'Send Counter'}
+                <Send className="w-3 h-3 md:w-4 md:h-4" />
+                {loading ? 'Sending...' : '📤 Send Counter Offer'}
               </button>
               <button
                 onClick={() => setShowCounterForm(false)}
-                className="px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-gray-500 to-slate-600 hover:from-gray-600 hover:to-slate-700 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 shadow-lg hover:shadow-xl"
+                className="px-2 md:px-4 py-2 md:py-2.5 bg-gradient-to-r from-gray-400 to-slate-500 hover:from-gray-500 hover:to-slate-600 text-white rounded-lg text-xs md:text-sm font-bold transition-all duration-200 shadow-lg hover:shadow-xl"
               >
                 Cancel
               </button>
@@ -404,6 +474,176 @@ export default function OfferMessage({ offer, isSent, currentUserId, onOfferUpda
         {/* Detailed Information */}
         {showDetails && (
           <div className="mt-4 pt-4 border-t-2 border-gray-200 space-y-4">
+            {/* Offer Status & Timeline */}
+            <div className="p-2 md:p-3 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+              <h4 className="text-xs md:text-sm font-bold text-blue-900 mb-2">Offer Information</h4>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="font-semibold text-gray-700">Status:</span>
+                  <span className={`ml-1 font-bold ${
+                    offer.status === 'accepted' ? 'text-green-600' :
+                    offer.status === 'rejected' ? 'text-red-600' :
+                    offer.status === 'countered' ? 'text-orange-600' :
+                    'text-blue-600'
+                  }`}>
+                    {offer.status.charAt(0).toUpperCase() + offer.status.slice(1)}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-gray-700">Type:</span>
+                  <span className="ml-1 text-gray-900 font-bold">
+                    {offer.type === 'brand_to_creator' ? 'Brand to Creator' : 'Creator to Brand'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-gray-700">From:</span>
+                  <span className="ml-1 text-gray-900 font-bold">{offer.senderId.fullName}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-gray-700">To:</span>
+                  <span className="ml-1 text-gray-900 font-bold">{offer.recipientId.fullName}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-gray-700">Created:</span>
+                  <span className="ml-1 text-gray-900 font-bold">
+                    {new Date(offer.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-gray-700">Valid Until:</span>
+                  <span className="ml-1 text-gray-900 font-bold">
+                    {new Date(offer.validUntil).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Original Offer Terms */}
+            <div className="p-2 md:p-3 bg-gradient-to-br from-gray-50 to-slate-50 rounded-lg border border-gray-200">
+              <h4 className="text-xs md:text-sm font-bold text-gray-900 mb-2">Original Offer Terms</h4>
+              <div className="grid grid-cols-2 gap-2 md:gap-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs md:text-sm font-semibold text-gray-700">Price:</span>
+                  <span className="text-sm md:text-base font-bold text-gray-900">{offer.currency} {offer.price.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs md:text-sm font-semibold text-gray-700">Delivery:</span>
+                  <span className="text-sm md:text-base font-bold text-gray-900">{offer.deliveryTime} days</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs md:text-sm font-semibold text-gray-700">Revisions:</span>
+                  <span className="text-sm md:text-base font-bold text-gray-900">{offer.revisions}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs md:text-sm font-semibold text-gray-700">Service:</span>
+                  <span className="text-xs md:text-sm font-bold text-gray-900">{offer.service}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Counter Offer Display - Show in details when counter offer exists */}
+            {offer.counterOffer && (
+              <div className="p-2 md:p-4 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg border-2 border-orange-200 shadow-md">
+                <div className="flex items-center gap-2 mb-2 md:mb-3">
+                  <div className="w-6 h-6 md:w-8 md:h-8 bg-orange-500 rounded-full flex items-center justify-center">
+                    <span className="text-white font-bold text-xs md:text-sm">🔄</span>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-orange-800 text-xs md:text-sm">Counter Offer Terms</h4>
+                    <p className="text-orange-700 text-xs hidden md:block">New terms proposed by {offer.recipientId.fullName}</p>
+                  </div>
+                </div>
+                
+                <div className="bg-white/80 backdrop-blur-sm p-2 md:p-3 rounded-lg border border-orange-200 mb-2 md:mb-3 shadow-sm">
+                  <div className="grid grid-cols-2 gap-2 md:gap-4 mb-2 md:mb-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm font-semibold text-gray-700">Counter Price:</span>
+                      <span className="text-sm md:text-lg font-bold text-orange-600">{offer.currency} {offer.counterOffer.price.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm font-semibold text-gray-700">Counter Delivery:</span>
+                      <span className="text-sm md:text-lg font-bold text-orange-600">{offer.counterOffer.deliveryTime} days</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm font-semibold text-gray-700">Counter Revisions:</span>
+                      <span className="text-sm md:text-lg font-bold text-orange-600">{offer.counterOffer.revisions}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm font-semibold text-gray-700">Counter Status:</span>
+                      <span className="text-sm md:text-lg font-bold text-orange-600">
+                        {offer.status === 'accepted' ? 'Accepted ✓' : 'Countered'}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  {offer.counterOffer.terms && (
+                    <div className="mb-2">
+                      <span className="text-xs md:text-sm font-semibold text-orange-800 block mb-1">Counter Terms:</span>
+                      <p className="text-xs md:text-sm text-orange-700 leading-relaxed">{offer.counterOffer.terms}</p>
+                    </div>
+                  )}
+
+                  {offer.counterOffer.message && (
+                    <div className="mt-2 md:mt-3 p-2 md:p-3 bg-orange-50 rounded-lg border border-orange-200">
+                      <span className="text-xs md:text-sm font-semibold text-orange-800 block mb-1">Counter Offer Message:</span>
+                      <p className="text-xs md:text-sm text-orange-700 leading-relaxed">{offer.counterOffer.message}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Final Agreed Terms - Show when accepted and there was a counter offer */}
+            {offer.status === 'accepted' && offer.counterOffer && (
+              <div className="p-2 md:p-3 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-300">
+                <h4 className="text-xs md:text-sm font-bold text-green-900 mb-2 flex items-center gap-1">
+                  <CheckCircle className="w-4 h-4" />
+                  Final Agreed Terms (Counter Offer Accepted)
+                </h4>
+                <div className="grid grid-cols-2 gap-2 bg-white/60 p-2 rounded-lg">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm font-semibold text-gray-700">Final Price:</span>
+                    <span className="text-sm md:text-base font-bold text-green-700">
+                      {offer.currency} {offer.counterOffer.price.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm font-semibold text-gray-700">Final Delivery:</span>
+                    <span className="text-sm md:text-base font-bold text-green-700">
+                      {offer.counterOffer.deliveryTime} days
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm font-semibold text-gray-700">Final Revisions:</span>
+                    <span className="text-sm md:text-base font-bold text-green-700">
+                      {offer.counterOffer.revisions}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm font-semibold text-gray-700">Agreement:</span>
+                    <span className="text-sm md:text-base font-bold text-green-700">
+                      Counter Offer Accepted
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Accepted Status - Show when accepted without counter offer */}
+            {offer.status === 'accepted' && !offer.counterOffer && (
+              <div className="p-2 md:p-3 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-300">
+                <h4 className="text-xs md:text-sm font-bold text-green-900 mb-2 flex items-center gap-1">
+                  <CheckCircle className="w-4 h-4" />
+                  Offer Accepted - Original Terms Agreed
+                </h4>
+                <div className="bg-white/60 p-2 rounded-lg">
+                  <p className="text-xs md:text-sm text-green-700 font-semibold">
+                    The original offer terms were accepted without any counter offer.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div>
               <span className="text-sm font-bold text-gray-800 block mb-2">Description:</span>
               <p className="text-sm font-semibold leading-relaxed text-gray-900">{offer.description}</p>
@@ -425,36 +665,11 @@ export default function OfferMessage({ offer, isSent, currentUserId, onOfferUpda
             
             {offer.terms && (
               <div>
-                <span className="text-sm font-bold text-gray-800 block mb-2">Terms:</span>
+                <span className="text-sm font-bold text-gray-800 block mb-2">Original Terms & Conditions:</span>
                 <p className="text-sm font-semibold leading-relaxed text-gray-900">{offer.terms}</p>
               </div>
             )}
 
-            {offer.counterOffer && (
-              <div className="mt-4 p-4 bg-orange-100 rounded-lg border-2 border-orange-300 shadow-md">
-                <span className="text-sm font-bold text-orange-900 block mb-3">Counter Offer:</span>
-                <div className="space-y-2 text-sm font-semibold text-gray-900">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-orange-800">Price:</span>
-                    <span>{offer.currency} {offer.counterOffer.price.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-orange-800">Delivery:</span>
-                    <span>{offer.counterOffer.deliveryTime} days</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-orange-800">Revisions:</span>
-                    <span>{offer.counterOffer.revisions}</span>
-                  </div>
-                  {offer.counterOffer.message && (
-                    <div className="flex items-start gap-2">
-                      <span className="font-bold text-orange-800">Message:</span>
-                      <span className="flex-1">{offer.counterOffer.message}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         )}
 

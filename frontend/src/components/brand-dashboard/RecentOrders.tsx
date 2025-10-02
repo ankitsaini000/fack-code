@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { ChevronRight, ShoppingBag, Clock, FileText, Filter, ArrowDown, ArrowUp, Copy, Check, Star } from 'lucide-react';
+import { ChevronRight, ShoppingBag, Clock, FileText, Filter, ArrowDown, ArrowUp, Copy, Check, Star, X } from 'lucide-react';
 // import { getBrandOrders, checkOrderReview, submitBrandReview } from '../../services/api';
 // import ReviewModal from '../modals/ReviewModal';
-import { getBrandOrders, getReviewByOrderId } from '../../services/api';
+import { getBrandOrders, getReviewByOrderId, createCancelRequest } from '../../services/api';
 import BrandReviewModal from './BrandReviewModal';
+import CancelOrderModal from './CancelOrderModal';
 
 interface RecentOrdersProps {
   setSelectedOrder: (order: any) => void;
@@ -24,6 +25,8 @@ export default function RecentOrders({ setSelectedOrder, setShowOrderDetail }: R
   const [orderReviews, setOrderReviews] = useState<{ [orderId: string]: any }>({});
   const [reviewLoading, setReviewLoading] = useState<{ [orderId: string]: boolean }>({});
   const [reviewOrder, setReviewOrder] = useState<any>(null);
+  const [cancelOrder, setCancelOrder] = useState<any>(null);
+  const [showCancelModal, setShowCancelModal] = useState(false);
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -166,6 +169,44 @@ export default function RecentOrders({ setSelectedOrder, setShowOrderDetail }: R
       setCopying(orderId);
       setTimeout(() => setCopying(null), 2000);
     });
+  };
+
+  // Handle cancel order
+  const handleCancelOrder = (order: any) => {
+    setCancelOrder(order);
+    setShowCancelModal(true);
+  };
+
+  // Process order cancellation request
+  const processOrderCancellation = async (orderId: string, refundData: any) => {
+    try {
+      console.log('Creating cancellation request for order:', orderId, 'with refund data:', refundData);
+      
+      const response = await createCancelRequest(orderId, refundData);
+      
+      if (response.success) {
+        // Show success message
+        alert('Cancellation request submitted successfully! Admin will review your request and notify you of the decision.');
+        
+        // Refresh orders list
+        const ordersResponse = await getBrandOrders(10, filterStatus || undefined);
+        if (ordersResponse.success && ordersResponse.data) {
+          let ordersData: any[] = [];
+          if (Array.isArray(ordersResponse.data)) {
+            ordersData = ordersResponse.data;
+          } else if (typeof ordersResponse.data === 'object') {
+            const responseObject = ordersResponse.data as { orders?: any[] };
+            ordersData = responseObject.orders || [];
+          }
+          setOrders(ordersData);
+        }
+      } else {
+        throw new Error(response.error || 'Failed to create cancellation request');
+      }
+    } catch (error) {
+      console.error('Error creating cancellation request:', error);
+      throw error;
+    }
   };
 
   return (
@@ -357,13 +398,24 @@ export default function RecentOrders({ setSelectedOrder, setShowOrderDetail }: R
                         )}
                       </td>
                       <td className="px-2 sm:px-3 md:px-5 py-1.5 sm:py-2 md:py-4 text-[10px] sm:text-xs md:text-sm">
-                        <button 
-                          onClick={() => handleViewOrderDetails(order)}
-                          className="text-purple-600 hover:text-purple-800 flex items-center whitespace-nowrap"
-                        >
-                          <FileText className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 mr-0.5 md:mr-1 flex-shrink-0" />
-                          <span className="sm:inline">Details</span>
-                        </button>
+                        <div className="flex flex-col sm:flex-row gap-1 sm:gap-2">
+                          <button 
+                            onClick={() => handleViewOrderDetails(order)}
+                            className="text-purple-600 hover:text-purple-800 flex items-center whitespace-nowrap"
+                          >
+                            <FileText className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 mr-0.5 md:mr-1 flex-shrink-0" />
+                            <span className="sm:inline">Details</span>
+                          </button>
+                          {(order.status === 'pending' || order.status === 'in_progress') && (
+                            <button 
+                              onClick={() => handleCancelOrder(order)}
+                              className="text-red-600 hover:text-red-800 flex items-center whitespace-nowrap"
+                            >
+                              <X className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 mr-0.5 md:mr-1 flex-shrink-0" />
+                              <span className="sm:inline">Cancel</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -401,6 +453,18 @@ export default function RecentOrders({ setSelectedOrder, setShowOrderDetail }: R
             setReviewOrder(null);
             // Optionally, refresh orders/reviews here
           }}
+        />
+      )}
+      
+      {showCancelModal && cancelOrder && (
+        <CancelOrderModal
+          isOpen={showCancelModal}
+          onClose={() => {
+            setShowCancelModal(false);
+            setCancelOrder(null);
+          }}
+          order={cancelOrder}
+          onCancelOrder={processOrderCancellation}
         />
       )}
     </div>

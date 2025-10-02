@@ -41,10 +41,13 @@ router.get('/', protect, async (req, res) => {
     // Find all messages where the current user is either sender or receiver
     const messages = await Message.find({
       $or: [
-        { senderId: req.user._id },
-        { receiverId: req.user._id }
+        { sender: req.user._id },
+        { receiver: req.user._id }
       ]
-    }).sort({ createdAt: -1 }); // Sort from newest to oldest
+    })
+    .populate('sender', 'fullName email avatar username')
+    .populate('receiver', 'fullName email avatar username')
+    .sort({ sentAt: -1 }); // Sort from newest to oldest
     
     res.json(messages);
   } catch (error) {
@@ -93,8 +96,9 @@ router.post('/test-send', async (req, res) => {
     
     if (!sender) {
       // Create a temporary sender if none provided
+      const tempEmail = `temp_sender_${Date.now()}@example.com`;
       sender = await User.create({
-        email: 'temp_sender@example.com',
+        email: tempEmail,
         password: 'temp123',
         fullName: 'Temporary Sender',
         role: 'client'

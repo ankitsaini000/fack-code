@@ -34,4 +34,10 @@ router.post('/razorpay/order', protect, paymentController.createRazorpayOrder);
 // @access  Private
 router.post('/razorpay/verify', protect, paymentController.verifyRazorpayPayment);
 
+// Refund via payments (admin)
+router.post('/:id/refund', protect, adminOnly, paymentController.processRefund);
+
+// Admin: Get all payments for a specific brand
+router.get('/admin/brand/:brandId', protect, adminOnly, paymentController.getPaymentsByBrandId);
+
 export default router; 

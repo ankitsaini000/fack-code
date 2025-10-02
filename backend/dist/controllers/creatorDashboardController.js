@@ -13,6 +13,7 @@ const Order_1 = __importDefault(require("../models/Order"));
 const PromotionRevenue_1 = __importDefault(require("../models/PromotionRevenue"));
 const Message_1 = __importDefault(require("../models/Message"));
 const Conversation_1 = __importDefault(require("../models/Conversation"));
+const Review_1 = __importDefault(require("../models/Review"));
 // No need for custom interface - Express.Request is already extended globally
 // Use the standard Request type instead
 /**
@@ -38,6 +39,21 @@ exports.getDashboardData = asyncHandler(async (req, res, next) => {
         return sum + orderAmount;
     }, 0);
     console.log(`Real-time total earnings for creator ${creatorId}: ${totalEarnings} from ${completedOrders.length} completed orders`);
+    // Calculate completion rate (projects delivered on time)
+    const allOrders = await Order_1.default.find({ creator: creatorId });
+    const onTimeDeliveries = allOrders.filter(order => {
+        if (order.status === 'completed' && order.deliveryDate && order.completedAt) {
+            return order.completedAt <= order.deliveryDate;
+        }
+        return false;
+    });
+    const completionRate = allOrders.length > 0 ? (onTimeDeliveries.length / allOrders.length) * 100 : 0;
+    // Calculate average rating from reviews
+    const reviews = await Review_1.default.find({ creatorId });
+    const averageRating = reviews.length > 0
+        ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+        : 0;
+    console.log(`Completion rate: ${completionRate.toFixed(1)}%, Average rating: ${averageRating.toFixed(1)}, Reviews count: ${reviews.length}`);
     // Get or initialize creator metrics
     let creatorMetrics = await CreatorMetrics_1.default.findOne({ creator: creatorId });
     if (!creatorMetrics) {
@@ -120,6 +136,18 @@ exports.getDashboardData = asyncHandler(async (req, res, next) => {
             },
             responseRate: {
                 value: creatorMetrics.responseRate,
+                change: 0 // Would need historical data to calculate change
+            },
+            completionRate: {
+                value: completionRate,
+                change: 0 // Would need historical data to calculate change
+            },
+            averageRating: {
+                value: averageRating,
+                change: 0 // Would need historical data to calculate change
+            },
+            reviewsCount: {
+                value: reviews.length,
                 change: 0 // Would need historical data to calculate change
             }
         },

@@ -2428,7 +2428,7 @@ interface OrderDocument {
   description: string;
   clientFeedback: string;
   deliverables: string[];
-  paymentStatus: 'pending' | 'paid' | 'refunded';
+  paymentStatus: 'pending' | 'paid' | 'completed' | 'refunded';
   paymentDate: Date | null;
   statusHistory: Array<{
     status: string;
@@ -2776,6 +2776,88 @@ export const acceptOrder = asyncHandler(async (req: any, res: any) => {
       success: false,
       error: 'Failed to accept order',
       message: error.message,
+    });
+  }
+});
+
+/**
+ * @desc    Get submitted work for creator
+ * @route   GET /api/creators/submitted-work
+ * @access  Private/Creator
+ */
+export const getSubmittedWork = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    const creatorId = req.user._id;
+    
+    // Check if the user is a creator
+    if (req.user.role !== 'creator') {
+      res.status(403).json({
+        success: false,
+        message: 'Only creators can access submitted work'
+      });
+      return;
+    }
+
+    // Import WorkSubmission model
+    const WorkSubmission = require('../models/WorkSubmission').default;
+    const Order = require('../models/Order').default;
+
+    // Fetch work submissions for this creator with populated order and client data
+    const workSubmissions = await WorkSubmission.find({ creator: creatorId })
+      .populate({
+        path: 'order',
+        select: 'orderID service amount status clientName',
+        populate: {
+          path: 'client',
+          select: 'fullName username email avatar'
+        }
+      })
+      .populate({
+        path: 'client',
+        select: 'fullName username email avatar'
+      })
+      .sort({ submissionDate: -1 });
+
+    // Format the response data
+    const formattedSubmissions = workSubmissions.map((submission: any) => ({
+      _id: submission._id,
+      title: submission.title, // Include the title field
+      orderId: submission.order?._id,
+      orderNumber: submission.order?.orderID,
+      service: submission.order?.service,
+      amount: submission.order?.amount,
+      clientName: submission.client?.fullName || submission.order?.clientName,
+      clientUsername: submission.client?.username,
+      clientEmail: submission.client?.email,
+      clientAvatar: submission.client?.avatar,
+      files: submission.files?.map((file: any) => ({
+        ...file,
+        url: file.path, // Map path to url for frontend compatibility
+        fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+      })),
+      description: submission.description,
+      submissionDate: submission.submissionDate,
+      approvalStatus: submission.approvalStatus,
+      approvalDate: submission.approvalDate,
+      clientFeedback: submission.clientFeedback,
+      revisionRequested: submission.revisionRequested,
+      revisionNotes: submission.revisionNotes,
+      rejectionReason: submission.rejectionReason,
+      paymentReleased: submission.paymentReleased,
+      orderStatus: submission.order?.status
+    }));
+
+    res.json({
+      success: true,
+      count: formattedSubmissions.length,
+      data: formattedSubmissions
+    });
+  } catch (error: any) {
+    console.error('Error fetching submitted work:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error while fetching submitted work',
+      error: error.message
     });
   }
 });

@@ -79,29 +79,31 @@ export const RatingMessage: React.FC<RatingMessageProps> = ({
   const icon = getRatingIcon(rating);
 
   return (
-    <div className={`p-4 rounded-lg border ${ratingColor} ${className}`}>
-      <div className="flex items-start space-x-3">
+    <div className={`p-2 sm:p-4 rounded-lg border ${ratingColor} ${className}`}>
+      <div className="flex items-start space-x-2 sm:space-x-3">
         {showIcon && (
           <div className="flex-shrink-0 mt-1">
-            {icon}
+            <div className="w-4 h-4 sm:w-5 sm:h-5">
+              {icon}
+            </div>
           </div>
         )}
         <div className="flex-1">
-          <div className="flex items-center space-x-2 mb-2">
-            <h3 className="font-semibold text-lg">
+          <div className="flex items-center space-x-1 sm:space-x-2 mb-1 sm:mb-2">
+            <h3 className="font-semibold text-sm sm:text-lg">
               {title || `${variant === 'creator' ? 'Creator' : 'Brand'} Rating`}
             </h3>
-            <span className="text-sm font-medium px-2 py-1 rounded-full bg-white/80">
+            <span className="text-xs sm:text-sm font-medium px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full bg-white/80">
               {ratingLevel}
             </span>
           </div>
           
-          <div className="flex items-center space-x-3 mb-2">
-            <div className="flex items-center space-x-1">
+          <div className="flex items-center space-x-2 sm:space-x-3 mb-1 sm:mb-2">
+            <div className="flex items-center space-x-0.5 sm:space-x-1">
               {[1, 2, 3, 4, 5].map((star) => (
                 <Star
                   key={star}
-                  className={`w-5 h-5 ${
+                  className={`w-4 h-4 sm:w-5 sm:h-5 ${
                     star <= rating
                       ? 'text-yellow-400 fill-yellow-400'
                       : 'text-gray-300'
@@ -109,15 +111,15 @@ export const RatingMessage: React.FC<RatingMessageProps> = ({
                 />
               ))}
             </div>
-            <span className="text-xl font-bold">
+            <span className="text-lg sm:text-xl font-bold">
               {rating.toFixed(1)}
             </span>
-            <span className="text-sm text-gray-600">
+            <span className="text-xs sm:text-sm text-gray-600">
               ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
             </span>
           </div>
           
-          <p className="text-sm leading-relaxed">
+          <p className="text-xs sm:text-sm leading-relaxed">
             {ratingMessage}
           </p>
         </div>

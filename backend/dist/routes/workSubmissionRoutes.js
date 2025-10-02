@@ -13,8 +13,9 @@ router.use(auth_1.protect);
 router.get('/brand', (0, auth_1.authorize)('brand'), workSubmissionController_1.getBrandSubmissions);
 router.put('/:submissionId/status', (0, auth_1.authorize)('brand'), workSubmissionController_1.updateSubmissionStatus);
 router.post('/:submissionId/release-payment', (0, auth_1.authorize)('brand'), workSubmissionController_1.releasePayment);
-// Admin route
+// Admin routes
 router.get('/admin/all', auth_1.protect, workSubmissionController_1.getAllWorkSubmissionsAdmin);
+router.get('/admin/brand/:brandId', auth_1.protect, workSubmissionController_1.getWorkSubmissionsByBrandId);
 // Single work submission by ID
 router.get('/:id', auth_1.protect, workSubmissionController_1.getWorkSubmissionById);
 exports.default = router;

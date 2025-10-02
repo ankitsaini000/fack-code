@@ -200,10 +200,17 @@ export const updateBlogPost = async (postId: string, postData: Partial<CreateBlo
 // Delete a blog post (admin)
 export const deleteBlogPost = async (postId: string): Promise<{ success: boolean; message: string }> => {
   try {
+    // Validate postId
+    if (!postId || postId.trim() === '') {
+      throw new Error('Post ID is required');
+    }
+
     const token = localStorage.getItem('token');
     if (!token) {
       throw new Error('Authentication required');
     }
+
+    console.log('Attempting to delete blog post with ID:', postId);
 
     const response = await fetch(`${API_BASE_URL}/blog/${postId}`, {
       method: 'DELETE',
@@ -213,15 +220,29 @@ export const deleteBlogPost = async (postId: string): Promise<{ success: boolean
       },
     });
     
+    console.log('Delete response status:', response.status);
+    
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+      let errorMessage = `HTTP error! status: ${response.status}`;
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.message || errorMessage;
+      } catch (parseError) {
+        console.error('Error parsing error response:', parseError);
+      }
+      throw new Error(errorMessage);
     }
 
-    return await response.json();
+    const result = await response.json();
+    console.log('Delete successful:', result);
+    return result;
   } catch (error) {
     console.error('Error deleting blog post:', error);
-    throw error;
+    // Return a structured error response instead of throwing
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to delete blog post'
+    };
   }
 };
 

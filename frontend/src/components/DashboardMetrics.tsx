@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Row, Col, Statistic, Progress, Spin, Alert } from 'antd';
-import { UserOutlined, DollarOutlined, CheckCircleOutlined, ClockCircleOutlined, EyeOutlined } from '@ant-design/icons';
+import { UserOutlined, CheckCircleOutlined, ClockCircleOutlined, EyeOutlined } from '@ant-design/icons';
 import API from '../services/api';
 
 interface Metrics {
@@ -69,14 +69,20 @@ const DashboardMetrics: React.FC = () => {
   return (
     <div className="dashboard-metrics">
       <Row gutter={[16, 16]}>
-        {/* Main Stats (custom mobile layout) */}
+        {/* Main Stats (uniform mobile layout) */}
         <Col xs={12} sm={12} md={6}>
-          <Card size={typeof window !== 'undefined' && window.innerWidth < 640 ? 'small' : undefined}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '120px' : 'auto'
+            }}
+          >
             <Statistic
               title="Followers"
               value={metrics.followers}
               prefix={<UserOutlined />}
-              valueStyle={typeof window !== 'undefined' && window.innerWidth < 640 ? { fontSize: 18 } : {}}
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
             <div style={{ marginTop: 8 }}>
               <small>Monthly Growth: {metrics.monthlyGrowth.followers.toFixed(1)}%</small>
@@ -84,12 +90,18 @@ const DashboardMetrics: React.FC = () => {
           </Card>
         </Col>
         <Col xs={12} sm={12} md={6}>
-          <Card size={typeof window !== 'undefined' && window.innerWidth < 640 ? 'small' : undefined}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '120px' : 'auto'
+            }}
+          >
             <Statistic
               title="Completed Projects"
               value={metrics.completedProjects}
               prefix={<CheckCircleOutlined />}
-              valueStyle={typeof window !== 'undefined' && window.innerWidth < 640 ? { fontSize: 18 } : {}}
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
             <div style={{ marginTop: 8 }}>
               <small>Monthly Growth: {metrics.monthlyGrowth.projects.toFixed(1)}%</small>
@@ -97,13 +109,19 @@ const DashboardMetrics: React.FC = () => {
           </Card>
         </Col>
         <Col xs={12} sm={12} md={6}>
-          <Card size={typeof window !== 'undefined' && window.innerWidth < 640 ? 'small' : undefined}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '120px' : 'auto'
+            }}
+          >
             <Statistic
               title="Total Earnings"
               value={metrics.totalEarnings}
-              prefix={<DollarOutlined />}
+              prefix={<span style={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? '18px' : '24px', fontWeight: 'bold' }}>₹</span>}
               precision={2}
-              valueStyle={typeof window !== 'undefined' && window.innerWidth < 640 ? { fontSize: 18 } : {}}
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
             <div style={{ marginTop: 8 }}>
               <small>Monthly Growth: {metrics.monthlyGrowth.earnings.toFixed(1)}%</small>
@@ -111,14 +129,23 @@ const DashboardMetrics: React.FC = () => {
           </Card>
         </Col>
         <Col xs={12} sm={12} md={6}>
-          <Card size={typeof window !== 'undefined' && window.innerWidth < 640 ? 'small' : undefined}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '120px' : 'auto'
+            }}
+          >
             <Statistic
               title="Response Rate"
               value={metrics.responseRate}
               suffix="%"
               prefix={<ClockCircleOutlined />}
-              valueStyle={typeof window !== 'undefined' && window.innerWidth < 640 ? { fontSize: 18 } : {}}
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
+            <div style={{ marginTop: 8, minHeight: '20px' }}>
+              <small style={{ opacity: 0 }}>Placeholder</small>
+            </div>
           </Card>
         </Col>
 
@@ -151,39 +178,67 @@ const DashboardMetrics: React.FC = () => {
           </Card>
         </Col>
 
-        {/* Additional Stats */}
-        <Col xs={12} sm={12} md={8}>
-          <Card>
+        {/* Additional Stats (responsive layout: desktop full width, mobile 2x2) */}
+        <Col xs={12} sm={12} md={6} lg={6}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '100px' : 'auto'
+            }}
+          >
             <Statistic
               title="Dashboard Impressions"
               value={metrics.dashboardImpressions}
               prefix={<EyeOutlined />}
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
           </Card>
         </Col>
-        <Col xs={12} sm={12} md={8}>
-          <Card>
+        <Col xs={12} sm={12} md={6} lg={6}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '100px' : 'auto'
+            }}
+          >
             <Statistic
               title="Profile Views"
               value={metrics.profileViews}
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
           </Card>
         </Col>
-        <Col xs={12} sm={12} md={8}>
-          <Card>
+        <Col xs={12} sm={12} md={6} lg={6}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '100px' : 'auto'
+            }}
+          >
             <Statistic
               title="Repeat Client Rate"
               value={metrics.repeatClientRate}
               suffix="%"
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
           </Card>
         </Col>
-        <Col xs={12} sm={12} md={8}>
-          <Card>
+        <Col xs={12} sm={12} md={6} lg={6}>
+          <Card 
+            size="small"
+            style={{ 
+              height: '100%',
+              minHeight: typeof window !== 'undefined' && window.innerWidth < 640 ? '100px' : 'auto'
+            }}
+          >
             <Statistic
               title="Average Response Time"
               value={metrics.averageResponseTime}
               suffix="hrs"
+              valueStyle={{ fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 24 }}
             />
           </Card>
         </Col>

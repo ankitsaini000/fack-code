@@ -26,7 +26,7 @@ import {
 import { toast } from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
 import axios from "axios";
-import { API_BASE_URL } from '../../config';
+import { API_BASE_URL } from '../../config/urls';
 import { getLanguages, getCategories, getTargetAudienceGenders, getTargetAudienceAgeRanges, getSocialMediaPreferences, getAvailableTags } from '../../services/api';
 import { useRouter } from 'next/navigation';
 

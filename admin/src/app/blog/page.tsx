@@ -42,7 +42,18 @@ export default function BlogPage() {
       ]);
 
       if (postsResponse.success) {
-        setPosts(postsResponse.data);
+        console.log('Raw blog posts data:', postsResponse.data);
+        // Map _id to id for compatibility
+        const mappedPosts = postsResponse.data.map((post: any, index: number) => {
+          console.log('Processing post:', { id: post.id, _id: post._id, title: post.title });
+          const postId = post.id || post._id || `temp-${index}-${Date.now()}`;
+          return {
+            ...post,
+            id: postId
+          };
+        });
+        console.log('Mapped posts:', mappedPosts);
+        setPosts(mappedPosts);
       }
 
       if (statsResponse.success) {
@@ -98,14 +109,25 @@ export default function BlogPage() {
   };
 
   const handleDeletePost = async (postId: string) => {
+    if (!postId) {
+      setError('Invalid post ID');
+      return;
+    }
+
     if (window.confirm('Are you sure you want to delete this blog post?')) {
       try {
         setError(null);
+        console.log('Deleting blog post with ID:', postId);
+        
         const response = await deleteBlogPost(postId);
         
         if (response.success) {
+          console.log('Blog post deleted successfully');
           // Reload data to get updated posts and stats
           await loadBlogData();
+        } else {
+          console.error('Delete failed:', response.message);
+          setError(response.message || 'Failed to delete blog post');
         }
       } catch (error) {
         console.error('Error deleting post:', error);

@@ -17,7 +17,7 @@ import {
   Check
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { getOrderWithCreatorDetails, getPaymentByOrderId } from '@/services/api';
+import { getOrderWithCreatorDetails, getPaymentByOrderId, getPromotionById } from '@/services/api';
 import Image from 'next/image';
 
 // Define types for our order data
@@ -71,16 +71,58 @@ const OrderConfirmationContent = () => {
   const creatorId = searchParams?.get('creatorId') || 'creator';
   // Get payment status from URL
   const paymentStatus = searchParams?.get('status') || 'success';
+  // Get quote request details from URL parameters
+  const quoteRequestId = searchParams?.get('quoteRequestId') || '';
+  const quoteAmount = searchParams?.get('amount') || '';
+  const quotePromotionType = searchParams?.get('promotionType') || '';
+  
+  // Get promotion details from URL parameters
+  const promotionId = searchParams?.get('promotionId') || '';
+  const promotionTitle = searchParams?.get('promotionTitle') || '';
+  
+  // Get offer details from URL parameters
+  const offerId = searchParams?.get('offerId') || '';
+  const isFromOffer = searchParams?.get('isFromOffer') === 'true';
   
   const [isLoading, setIsLoading] = useState(true);
   const [orderData, setOrderData] = useState<OrderData | null>(null);
   const [errorFetching, setErrorFetching] = useState(false);
   const [isMockData, setIsMockData] = useState(false);
   const [copyingId, setCopyingId] = useState(false);
+  
+  // Add promotion state
+  const [promotionData, setPromotionData] = useState<any>(null);
+  const [promotionLoading, setPromotionLoading] = useState(false);
+
+  // Fetch promotion data
+  const fetchPromotionData = async () => {
+    if (promotionId) {
+      setPromotionLoading(true);
+      try {
+        console.log('Fetching promotion details for ID:', promotionId);
+        const response = await getPromotionById(promotionId);
+        if (response.success && response.data) {
+          console.log('Promotion data received:', response.data);
+          setPromotionData(response.data);
+        } else {
+          console.error('Failed to fetch promotion data:', response.error);
+        }
+      } catch (error) {
+        console.error('Error fetching promotion data:', error);
+      } finally {
+        setPromotionLoading(false);
+      }
+    }
+  };
 
   useEffect(() => {
     const fetchOrderData = async () => {
       try {
+        // Fetch promotion data if promotionId is provided
+        if (promotionId) {
+          await fetchPromotionData();
+        }
+        
         // Attempt to fetch real order data from the backend with creator details
         if (orderId !== 'unknown') {
           console.log(`[OrderConfirmation] Attempting to fetch order data for ID: ${orderId}`);
@@ -144,13 +186,17 @@ const OrderConfirmationContent = () => {
               creatorRating: data.creatorRating || 4.9,
               creatorReviewCount: data.creatorReviewCount || 217,
               packageType: data.packageType || packageType,
-              packageName: data.packageName || `${packageType.toUpperCase()} PACKAGE`,
-              packagePrice: formatPrice(data.packagePrice || data.amount || 999),
-              packageDetails: data.packageDetails || data.service || 'Package details',
+              packageName: (promotionId || promotionTitle) ? `Promotion Applied: ${promotionData?.title || promotionTitle || 'Promotion'}` : 
+                           (offerId || isFromOffer || data.isFromOffer) ? `Offer Accepted: ${data.packageName || data.service || 'Custom Offer'}` :
+                           quoteRequestId ? 'Custom Quote Request' : (data.packageName || `${packageType.toUpperCase()} PACKAGE`),
+              packagePrice: quoteRequestId && quoteAmount ? formatPrice(parseFloat(quoteAmount)) : formatPrice(data.packagePrice || data.amount || 999),
+              packageDetails: (promotionId || promotionTitle) ? `Promotion: ${promotionData?.description || promotionData?.title || promotionTitle || 'Promotion'}` : 
+                              (offerId || isFromOffer || data.isFromOffer) ? `Offer: ${data.packageDetails || data.service || 'Custom offer details'}` :
+                              quoteRequestId ? `Promotion Type: ${quotePromotionType}` : (data.packageDetails || data.service || 'Package details'),
               packageDeliveryDays: data.packageDeliveryDays || 7,
               packageRevisions: data.packageRevisions || 1,
-              platformFee: formatPrice(data.platformFee || 50),
-              totalAmount: formatPrice(data.totalAmount || 1049),
+              platformFee: quoteRequestId && quoteAmount ? formatPrice(parseFloat(quoteAmount) * 0.05) : formatPrice(data.platformFee || 50),
+              totalAmount: quoteRequestId && quoteAmount ? formatPrice(parseFloat(quoteAmount) + (parseFloat(quoteAmount) * 0.05)) : formatPrice(data.totalAmount || 1049),
               orderDate: data.orderDate || data.createdAt || new Date().toLocaleDateString('en-US', {
                 year: 'numeric', month: 'long', day: 'numeric'
               }),
@@ -346,13 +392,17 @@ const OrderConfirmationContent = () => {
         creatorCategory: creatorDetails.category,
         creatorRating: creatorDetails.rating,
         creatorReviewCount: creatorDetails.reviewCount,
-        packageName: selectedPackage.name,
-        packagePrice: selectedPackage.price,
-        packageDetails: selectedPackage.description,
+        packageName: (promotionId || promotionTitle) ? `Promotion Applied: ${promotionData?.title || promotionTitle || 'Promotion'}` : 
+                     (offerId || isFromOffer) ? `Offer Accepted: ${selectedPackage.name || 'Custom Offer'}` :
+                     quoteRequestId ? 'Custom Quote Request' : selectedPackage.name,
+        packagePrice: quoteRequestId && quoteAmount ? `₹${quoteAmount}` : selectedPackage.price,
+        packageDetails: (promotionId || promotionTitle) ? `Promotion: ${promotionData?.description || promotionData?.title || promotionTitle || 'Promotion'}` : 
+                        (offerId || isFromOffer) ? `Offer: ${selectedPackage.description || 'Custom offer details'}` :
+                        quoteRequestId ? `Promotion Type: ${quotePromotionType}` : selectedPackage.description,
         packageDeliveryDays: selectedPackage.deliveryDays,
         packageRevisions: selectedPackage.revisions,
-        platformFee: `₹${platformFee}`,
-        totalAmount: `₹${totalAmount}`,
+        platformFee: quoteRequestId && quoteAmount ? `₹${Math.round(parseFloat(quoteAmount) * 0.05)}` : `₹${platformFee}`,
+        totalAmount: quoteRequestId && quoteAmount ? `₹${parseFloat(quoteAmount) + Math.round(parseFloat(quoteAmount) * 0.05)}` : `₹${totalAmount}`,
         orderDate: new Date().toLocaleDateString('en-US', {
           year: 'numeric',
           month: 'long',
@@ -378,7 +428,7 @@ const OrderConfirmationContent = () => {
     };
     
     fetchOrderData();
-  }, [orderId, packageType, creatorId]);
+  }, [orderId, packageType, creatorId, promotionId]);
 
   // Function to copy order ID to clipboard
   const copyOrderId = () => {

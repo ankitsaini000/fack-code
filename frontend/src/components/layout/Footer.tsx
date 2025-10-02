@@ -37,7 +37,8 @@ export function Footer() {
 	useEffect(() => {
 		const checkModalState = () => {
 			const hasModalClass = document.body.classList.contains('quote-request-modal-open') || 
-								 document.body.classList.contains('custom-quote-modal-open');
+								 document.body.classList.contains('custom-quote-modal-open') ||
+								 document.body.classList.contains('order-detail-modal-open');
 			setIsModalOpen(hasModalClass);
 		};
 		

@@ -24,6 +24,12 @@ import blogImageRoutes from './blogImageRoutes';
 import customQuoteRequestRoutes from './customQuoteRequestRoutes';
 import contactFormRoutes from './contactFormRoutes';
 import liveSupportRoutes from './liveSupportRoutes';
+import cancelRequestRoutes from './cancelRequestRoutes';
+import workSubmissionRoutes from './workSubmissionRoutes';
+import creatorBankAccountRoutes from './creatorBankAccountRoutes';
+import paymentRoutes from './paymentRoutes';
+import settlementRoutes from './settlementRoutes';
+import refundRoutes from './refundRoutes';
 import ContactInfoSimple from '../models/ContactInfoSimple';
 import ContactForm from '../models/ContactForm';
 // Import other routes as needed
@@ -54,6 +60,12 @@ router.use('/blog-images', blogImageRoutes);
 router.use('/custom-quotes', customQuoteRequestRoutes);
 router.use('/contact-form', contactFormRoutes);
 router.use('/live-support', liveSupportRoutes);
+router.use('/cancel-requests', cancelRequestRoutes);
+router.use('/work-submissions', workSubmissionRoutes);
+router.use('/creator-bank-accounts', creatorBankAccountRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/settlements', settlementRoutes);
+router.use('/refunds', refundRoutes);
 // Use other routes as needed
 
 // Add matching endpoint (remove '/api' prefix)

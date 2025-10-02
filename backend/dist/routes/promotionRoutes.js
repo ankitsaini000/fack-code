@@ -54,6 +54,8 @@ router.route('/:id')
     .delete((0, auth_1.authorize)('brand'), promotionController.deletePromotion);
 router.put('/:id/publish', (0, auth_1.authorize)('brand'), promotionController.publishPromotion);
 // Admin routes
+router.get('/admin/brand/:brandId', (0, auth_1.authorize)('admin'), promotionController.getPromotionsByBrandId);
+router.put('/admin/:id/stop', (0, auth_1.authorize)('admin'), promotionController.stopPromotion);
 router.get('/admin/check-deadlines', (0, auth_1.authorize)('admin'), async (req, res) => {
     try {
         const result = await promotionController.checkAndUpdatePromotionStatuses();

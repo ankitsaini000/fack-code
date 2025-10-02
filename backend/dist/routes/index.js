@@ -29,6 +29,12 @@ const blogImageRoutes_1 = __importDefault(require("./blogImageRoutes"));
 const customQuoteRequestRoutes_1 = __importDefault(require("./customQuoteRequestRoutes"));
 const contactFormRoutes_1 = __importDefault(require("./contactFormRoutes"));
 const liveSupportRoutes_1 = __importDefault(require("./liveSupportRoutes"));
+const cancelRequestRoutes_1 = __importDefault(require("./cancelRequestRoutes"));
+const workSubmissionRoutes_1 = __importDefault(require("./workSubmissionRoutes"));
+const creatorBankAccountRoutes_1 = __importDefault(require("./creatorBankAccountRoutes"));
+const paymentRoutes_1 = __importDefault(require("./paymentRoutes"));
+const settlementRoutes_1 = __importDefault(require("./settlementRoutes"));
+const refundRoutes_1 = __importDefault(require("./refundRoutes"));
 const ContactInfoSimple_1 = __importDefault(require("../models/ContactInfoSimple"));
 // Import other routes as needed
 const router = (0, express_1.Router)();
@@ -56,6 +62,12 @@ router.use('/blog-images', blogImageRoutes_1.default);
 router.use('/custom-quotes', customQuoteRequestRoutes_1.default);
 router.use('/contact-form', contactFormRoutes_1.default);
 router.use('/live-support', liveSupportRoutes_1.default);
+router.use('/cancel-requests', cancelRequestRoutes_1.default);
+router.use('/work-submissions', workSubmissionRoutes_1.default);
+router.use('/creator-bank-accounts', creatorBankAccountRoutes_1.default);
+router.use('/payments', paymentRoutes_1.default);
+router.use('/settlements', settlementRoutes_1.default);
+router.use('/refunds', refundRoutes_1.default);
 // Use other routes as needed
 // Add matching endpoint (remove '/api' prefix)
 router.get('/match/brand/:brandId', matchingController_1.getBestCreatorMatchesForBrand);

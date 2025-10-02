@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.searchCreators = exports.getAvailableContentTypes = exports.getAvailableTags = exports.getSimilarCreators = exports.reactivateCreator = exports.getSuspendedCreators = exports.deactivateCreator = exports.dashboardImpression = exports.syncProfileImage = exports.forceUpdateCompleteness = exports.uploadProfileImage = exports.acceptOrder = exports.syncCreatorMetrics = exports.getCreatorDashboardData = exports.getPublishedCreators = exports.testGalleryStorage = exports.debugProfileData = exports.emergencyFixProfile = exports.forceCompleteProfile = exports.testCreator = exports.upgradeToCreator = exports.checkUsername = exports.publishProfile = exports.getCompletionStatus = exports.saveGallery = exports.saveRequirements = exports.savePricing = exports.saveSocialInfo = exports.saveDescription = exports.saveBasicInfo = exports.saveProfessionalInfo = exports.savePersonalInfo = exports.updateCreatorProfile = exports.getProfileData = exports.getPublicCreatorProfile = exports.getMyCreatorProfile = exports.getCreators = exports.createCreatorProfile = void 0;
+exports.searchCreators = exports.getAvailableContentTypes = exports.getAvailableTags = exports.getSimilarCreators = exports.reactivateCreator = exports.getSuspendedCreators = exports.deactivateCreator = exports.dashboardImpression = exports.syncProfileImage = exports.forceUpdateCompleteness = exports.uploadProfileImage = exports.getSubmittedWork = exports.acceptOrder = exports.syncCreatorMetrics = exports.getCreatorDashboardData = exports.getPublishedCreators = exports.testGalleryStorage = exports.debugProfileData = exports.emergencyFixProfile = exports.forceCompleteProfile = exports.testCreator = exports.upgradeToCreator = exports.checkUsername = exports.publishProfile = exports.getCompletionStatus = exports.saveGallery = exports.saveRequirements = exports.savePricing = exports.saveSocialInfo = exports.saveDescription = exports.saveBasicInfo = exports.saveProfessionalInfo = exports.savePersonalInfo = exports.updateCreatorProfile = exports.getProfileData = exports.getPublicCreatorProfile = exports.getMyCreatorProfile = exports.getCreators = exports.createCreatorProfile = void 0;
 const express_async_handler_1 = __importDefault(require("express-async-handler"));
 const mongoose_1 = __importDefault(require("mongoose"));
 const CreatorProfile_1 = require("../models/CreatorProfile");
@@ -2383,6 +2383,83 @@ exports.acceptOrder = (0, express_async_handler_1.default)(async (req, res) => {
             success: false,
             error: 'Failed to accept order',
             message: error.message,
+        });
+    }
+});
+/**
+ * @desc    Get submitted work for creator
+ * @route   GET /api/creators/submitted-work
+ * @access  Private/Creator
+ */
+exports.getSubmittedWork = (0, express_async_handler_1.default)(async (req, res) => {
+    try {
+        const creatorId = req.user._id;
+        // Check if the user is a creator
+        if (req.user.role !== 'creator') {
+            res.status(403).json({
+                success: false,
+                message: 'Only creators can access submitted work'
+            });
+            return;
+        }
+        // Import WorkSubmission model
+        const WorkSubmission = require('../models/WorkSubmission').default;
+        const Order = require('../models/Order').default;
+        // Fetch work submissions for this creator with populated order and client data
+        const workSubmissions = await WorkSubmission.find({ creator: creatorId })
+            .populate({
+            path: 'order',
+            select: 'orderID service amount status clientName',
+            populate: {
+                path: 'client',
+                select: 'fullName username email avatar'
+            }
+        })
+            .populate({
+            path: 'client',
+            select: 'fullName username email avatar'
+        })
+            .sort({ submissionDate: -1 });
+        // Format the response data
+        const formattedSubmissions = workSubmissions.map((submission) => {
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
+            return ({
+                _id: submission._id,
+                title: submission.title, // Include the title field
+                orderId: (_a = submission.order) === null || _a === void 0 ? void 0 : _a._id,
+                orderNumber: (_b = submission.order) === null || _b === void 0 ? void 0 : _b.orderID,
+                service: (_c = submission.order) === null || _c === void 0 ? void 0 : _c.service,
+                amount: (_d = submission.order) === null || _d === void 0 ? void 0 : _d.amount,
+                clientName: ((_e = submission.client) === null || _e === void 0 ? void 0 : _e.fullName) || ((_f = submission.order) === null || _f === void 0 ? void 0 : _f.clientName),
+                clientUsername: (_g = submission.client) === null || _g === void 0 ? void 0 : _g.username,
+                clientEmail: (_h = submission.client) === null || _h === void 0 ? void 0 : _h.email,
+                clientAvatar: (_j = submission.client) === null || _j === void 0 ? void 0 : _j.avatar,
+                files: (_k = submission.files) === null || _k === void 0 ? void 0 : _k.map((file) => (Object.assign(Object.assign({}, file), { url: file.path, fileType: file.mimetype // Map mimetype to fileType for frontend compatibility
+                 }))),
+                description: submission.description,
+                submissionDate: submission.submissionDate,
+                approvalStatus: submission.approvalStatus,
+                approvalDate: submission.approvalDate,
+                clientFeedback: submission.clientFeedback,
+                revisionRequested: submission.revisionRequested,
+                revisionNotes: submission.revisionNotes,
+                rejectionReason: submission.rejectionReason,
+                paymentReleased: submission.paymentReleased,
+                orderStatus: (_l = submission.order) === null || _l === void 0 ? void 0 : _l.status
+            });
+        });
+        res.json({
+            success: true,
+            count: formattedSubmissions.length,
+            data: formattedSubmissions
+        });
+    }
+    catch (error) {
+        console.error('Error fetching submitted work:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Server error while fetching submitted work',
+            error: error.message
         });
     }
 });

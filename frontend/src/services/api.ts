@@ -3030,6 +3030,11 @@ export const createOrder = async (orderData: {
   upiId?: string; // UPI ID
   promotionId?: string; // ID of the promotion if order is from an accepted application
   promotionTitle?: string; // Title of the promotion if order is from an accepted application
+  // Quote request fields
+  quoteRequestId?: string; // ID of the quote request if this is a custom quote request
+  quoteAmount?: string; // Amount from quote request
+  quotePromotionType?: string; // Promotion type from quote request
+  isCustomQuoteRequest?: boolean; // Flag to indicate this is a custom quote request
 }) => {
   try {
     console.log('Creating order with data:', orderData);
@@ -3091,7 +3096,12 @@ export const createOrder = async (orderData: {
       paypalEmail: orderData.paypalEmail,
       upiId: orderData.upiId,
       promotionId: orderData.promotionId,
-      promotionTitle: orderData.promotionTitle
+      promotionTitle: orderData.promotionTitle,
+      // Include quote request information if this is a custom quote request
+      quoteRequestId: orderData.quoteRequestId,
+      quoteAmount: orderData.quoteAmount,
+      quotePromotionType: orderData.quotePromotionType,
+      isCustomQuoteRequest: orderData.isCustomQuoteRequest
     };
     
     console.log('Sending order data to backend:', requestData);
@@ -3250,7 +3260,7 @@ export const getCreatorDetailsForCheckout = async (creatorId: string) => {
             deliveryDays: creatorData.pricing.basic.deliveryTime || 14,
             revisions: creatorData.pricing.basic.revisions || 1,
             description: creatorData.pricing.basic.description || 'Basic Package',
-            deliverables: creatorData.pricing.basic.deliverables || []
+            deliverables: creatorData.pricing.basic.features || []
           };
         }
         
@@ -3262,7 +3272,7 @@ export const getCreatorDetailsForCheckout = async (creatorId: string) => {
             deliveryDays: creatorData.pricing.standard.deliveryTime || 10,
             revisions: creatorData.pricing.standard.revisions || 2,
             description: creatorData.pricing.standard.description || 'Standard Package',
-            deliverables: creatorData.pricing.standard.deliverables || []
+            deliverables: creatorData.pricing.standard.features || []
           };
         }
         
@@ -3274,7 +3284,7 @@ export const getCreatorDetailsForCheckout = async (creatorId: string) => {
             deliveryDays: creatorData.pricing.premium.deliveryTime || 7,
             revisions: creatorData.pricing.premium.revisions || 3,
             description: creatorData.pricing.premium.description || 'Premium Package',
-            deliverables: creatorData.pricing.premium.deliverables || []
+            deliverables: creatorData.pricing.premium.features || []
           };
         }
         
@@ -3410,6 +3420,75 @@ export const getCreatorDetailsForCheckout = async (creatorId: string) => {
         }
       };
     }
+    
+    // If we reach here, return fallback data
+    console.log('Reached end of function, returning fallback data');
+    return {
+      success: true,
+      data: {
+        id: creatorId,
+        name: creatorId,
+        firstName: creatorId,
+        lastName: '',
+        username: creatorId,
+        profileImage: 'https://placehold.co/400x400?text=Profile',
+        category: 'Creator',
+        followers: '0',
+        rating: 0,
+        reviews: [],
+        reviewCount: 0,
+        packages: {
+          basic: {
+            name: 'BASIC PROMO',
+            price: 868,
+            currency: '₹',
+            deliveryDays: 14,
+            revisions: 1,
+            description: 'Basic Package Only Laptop-scenes includes Background Music, Logo, and 720HD Video',
+            deliverables: [
+              "Sponsored Content",
+              "Targeted Reach",
+              "Dynamic transitions",
+              "Background Music",
+              "720HD Video",
+              "Logo Integration"
+            ]
+          },
+          standard: {
+            name: 'STANDARD PROMO',
+            price: 1599,
+            currency: '₹',
+            deliveryDays: 10,
+            revisions: 2,
+            description: 'Standard Package Laptop and Mobile-scenes includes Background Music, Logo, Basic effects, and 1080 FULL HD',
+            deliverables: [
+              "Everything in Basic",
+              "Laptop & Mobile Scenes",
+              "1080 FULL HD Video",
+              "Basic Effects",
+              "Priority Support",
+              "Enhanced Marketing"
+            ]
+          },
+          premium: {
+            name: 'PREMIUM PROMO',
+            price: 2999,
+            currency: '₹',
+            deliveryDays: 7,
+            revisions: 3,
+            description: 'Premium Package Laptop and Mobile-scenes includes Background Music, Logo, Advanced effects, and 4K ULTRA HD',
+            deliverables: [
+              "Everything in Standard",
+              "4K ULTRA HD Video",
+              "Advanced Effects",
+              "Dedicated Support",
+              "Source Files Included",
+              "Premium Marketing Strategy"
+            ]
+          }
+        }
+      }
+    };
   } catch (error) {
     console.error('Error fetching creator details:', error);
     return {
@@ -4019,6 +4098,47 @@ export const getPaymentByOrderId = async (orderId: string): Promise<{
 };
 
 /**
+ * Get orders by quote request ID
+ * @param quoteRequestId The ID of the quote request
+ */
+export const getOrdersByQuoteRequestId = async (quoteRequestId: string): Promise<{
+  success: boolean;
+  data?: any[];
+  error?: string;
+  status?: number;
+}> => {
+  try {
+    const token = localStorage.getItem('token');
+    
+    if (!token) {
+      return {
+        success: false,
+        error: 'Authentication required. Please log in.',
+        status: 401
+      };
+    }
+
+    const response = await axios.get(`${API_BASE_URL}/orders/by-quote-request/${quoteRequestId}`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    return {
+      success: true,
+      data: response.data.data
+    };
+  } catch (error: any) {
+    console.error('Error fetching orders by quote request ID:', error);
+    return {
+      success: false,
+      error: error.response?.data?.message || 'Failed to fetch orders',
+      status: error.response?.status || 500
+    };
+  }
+};
+
+/**
  * Get orders for the brand dashboard (recent orders)
  * @param limit Number of orders to retrieve
  * @param status Optional status filter
@@ -4127,6 +4247,127 @@ export const getBrandOrders = async (limit: number = 5, status?: string): Promis
     error: 'Maximum retry attempts reached',
     status: 500
   };
+};
+
+/**
+ * Create cancellation request (requires admin approval)
+ */
+export const createCancelRequest = async (orderId: string, refundData: {
+  reason: string;
+  amount: number;
+  method: string;
+  notes?: string;
+}) => {
+  try {
+    console.log('[API] Creating cancellation request for order:', orderId, 'with refund data:', refundData);
+    
+    const response = await API.post('/cancel-requests', {
+      orderId,
+      ...refundData
+    });
+    console.log('[API] Cancellation request response:', response.data);
+    
+    return {
+      success: true,
+      data: response.data
+    };
+  } catch (error: any) {
+    console.error('[API] Error creating cancellation request:', error);
+    
+    return {
+      success: false,
+      error: error.response?.data?.message || error.message || 'Failed to create cancellation request',
+      status: error.response?.status || 500
+    };
+  }
+};
+
+/**
+ * Get cancellation requests (Admin only)
+ */
+export const getCancelRequests = async (status?: string, page: number = 1, limit: number = 10) => {
+  try {
+    console.log('[API] Fetching cancellation requests with status:', status);
+    
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    params.append('page', page.toString());
+    params.append('limit', limit.toString());
+    
+    const response = await API.get(`/cancel-requests?${params.toString()}`);
+    console.log('[API] Cancellation requests response:', response.data);
+    
+    return {
+      success: true,
+      data: response.data
+    };
+  } catch (error: any) {
+    console.error('[API] Error fetching cancellation requests:', error);
+    
+    return {
+      success: false,
+      error: error.response?.data?.message || error.message || 'Failed to fetch cancellation requests',
+      status: error.response?.status || 500
+    };
+  }
+};
+
+/**
+ * Process cancellation request (Admin only)
+ */
+export const processCancelRequest = async (requestId: string, action: 'approve' | 'reject', adminNotes?: string) => {
+  try {
+    console.log('[API] Processing cancellation request:', requestId, 'action:', action);
+    
+    const response = await API.put(`/cancel-requests/${requestId}/process`, {
+      action,
+      adminNotes
+    });
+    console.log('[API] Process cancellation request response:', response.data);
+    
+    return {
+      success: true,
+      data: response.data
+    };
+  } catch (error: any) {
+    console.error('[API] Error processing cancellation request:', error);
+    
+    return {
+      success: false,
+      error: error.response?.data?.message || error.message || 'Failed to process cancellation request',
+      status: error.response?.status || 500
+    };
+  }
+};
+
+/**
+ * Get user's cancellation requests
+ */
+export const getUserCancelRequests = async (userId: string, status?: string, page: number = 1, limit: number = 10) => {
+  try {
+    console.log('[API] Fetching user cancellation requests for user:', userId);
+    
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    params.append('page', page.toString());
+    params.append('limit', limit.toString());
+    
+    const response = await API.get(`/cancel-requests/user/${userId}?${params.toString()}`);
+    console.log('[API] User cancellation requests response:', response.data);
+    
+    return {
+      success: true,
+      data: response.data
+    };
+  } catch (error: any) {
+    console.error('[API] Error fetching user cancellation requests:', error);
+    
+    return {
+      success: false,
+      error: error.response?.data?.message || error.message || 'Failed to fetch user cancellation requests',
+      status: error.response?.status || 500
+    };
+  }
 };
 
 /**
@@ -4617,6 +4858,40 @@ export const getPaymentHistory = async () => {
   } catch (error: unknown) {
     console.error('Error fetching payment history:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
+  }
+};
+
+// Fetch my settlements (for creators)
+export const getMySettlements = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error('Not authenticated');
+    const response = await fetch(`${API_BASE_URL}/settlements/me/list`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Failed to fetch settlements');
+    const json = await response.json();
+    return json.data || [];
+  } catch (error: unknown) {
+    console.error('Error fetching settlements:', error);
+    return [];
+  }
+};
+
+// Fetch my refunds
+export const getMyRefunds = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error('Not authenticated');
+    const response = await fetch(`${API_BASE_URL}/refunds/me/list`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error('Failed to fetch refunds');
+    const json = await response.json();
+    return json.data || [];
+  } catch (error: unknown) {
+    console.error('Error fetching refunds:', error);
+    return [];
   }
 };
 

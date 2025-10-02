@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 // Ignore recharts import errors
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
-import { DollarSign, TrendingUp, Calendar, ArrowRight, Filter } from 'lucide-react';
+import { TrendingUp, Calendar, ArrowRight, Filter } from 'lucide-react';
 
 interface PromotionRevenue {
   type: string;
@@ -63,7 +63,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
       return (
         <div className="bg-white p-3 rounded-md shadow-md border border-gray-100">
           <p className="font-medium text-sm">{data.name}</p>
-          <p className="text-sm text-gray-700">${data.value.toLocaleString()}</p>
+          <p className="text-sm text-gray-700">₹{data.value.toLocaleString()}</p>
           <p className="text-xs text-gray-500">{(data.value / totalRevenue * 100).toFixed(1)}% of total</p>
           {data.transactions > 0 && (
             <p className="text-xs text-gray-500 mt-1">{data.transactions} orders</p>
@@ -90,7 +90,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
             </div>
             <div className="flex flex-col items-end">
               <span className="text-gray-900 font-medium">
-                ${chartData.find(item => item.name === entry.value)?.value?.toLocaleString() || '0'}
+                ₹{chartData.find(item => item.name === entry.value)?.value?.toLocaleString() || '0'}
               </span>
               <span className="text-xs text-gray-500">
                 {((chartData.find(item => item.name === entry.value)?.value || 0) / totalRevenue * 100).toFixed(1)}%
@@ -107,7 +107,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
       <div className="p-4 sm:p-6 md:p-8 h-full">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6">
           <h3 className="text-base md:text-lg lg:text-xl font-semibold text-gray-900 flex items-center">
-            <DollarSign className="w-5 h-5 text-emerald-600 mr-2" />
+            <span className="w-5 h-5 text-emerald-600 mr-2 text-lg font-bold">₹</span>
             Revenue Breakdown
           </h3>
           
@@ -167,7 +167,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-4 sm:mb-6 items-stretch">
           <div className="bg-gradient-to-r from-emerald-500 to-teal-500 rounded-lg p-4 text-white h-full">
             <h4 className="text-sm font-medium text-emerald-50 mb-3">Total Revenue</h4>
-            <div className="text-2xl font-bold">${totalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">₹{totalRevenue.toLocaleString()}</div>
             <div className="mt-2 text-xs text-emerald-100">
               Lifetime earnings from all promotions
             </div>
@@ -195,7 +195,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
                     className="w-3 h-3 rounded-full mr-2"
                     style={{ backgroundColor: chartData.sort((a, b) => b.value - a.value)[0].color }}
                   ></div>
-                  <div className="text-sm text-gray-600">${chartData.sort((a, b) => b.value - a.value)[0].value.toLocaleString()}</div>
+                  <div className="text-sm text-gray-600">₹{chartData.sort((a, b) => b.value - a.value)[0].value.toLocaleString()}</div>
                 </div>
               </>
             )}
@@ -241,7 +241,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
                       axisLine={{ stroke: '#E5E7EB' }}
                     />
                     <YAxis 
-                      tickFormatter={(value) => `$${value}`} 
+                      tickFormatter={(value) => `₹${value}`} 
                       tick={{ fontSize: 11 }}
                       tickLine={false}
                       axisLine={{ stroke: '#E5E7EB' }}
@@ -272,7 +272,7 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
                         <span className="text-sm text-gray-700">{item.type}</span>
                       </div>
                       <div className="flex flex-col items-end">
-                        <span className="text-sm font-medium">${item.amount.toLocaleString()}</span>
+                        <span className="text-sm font-medium">₹{item.amount.toLocaleString()}</span>
                         <span className="text-xs text-gray-500">
                           {(item.amount / totalRevenue * 100).toFixed(1)}%
                         </span>
@@ -298,12 +298,12 @@ const RevenueBreakdown: React.FC<RevenueBreakdownProps> = ({
                   tickLine={false}
                 />
                 <YAxis 
-                  tickFormatter={(value) => `$${value}`}
+                  tickFormatter={(value) => `₹${value}`}
                   axisLine={{ stroke: '#E5E7EB' }}
                   tickLine={false}
                 />
                 <RechartsTooltip 
-                  formatter={(value: number) => [`$${value.toLocaleString()}`, 'Revenue']}
+                  formatter={(value: number) => [`₹${value.toLocaleString()}`, 'Revenue']}
                   labelFormatter={(label) => `Month: ${label}`}
                 />
                 <Bar 

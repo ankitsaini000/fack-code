@@ -362,6 +362,96 @@ export const getBrandPromotions = asyncHandler(async (req: Request, res: Respons
 });
 
 /**
+ * @desc    Get promotions by brand ID (Admin only)
+ * @route   GET /api/promotions/admin/brand/:brandId
+ * @access  Private (admin only)
+ */
+export const getPromotionsByBrandId = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { brandId } = req.params;
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 10;
+    const skip = (page - 1) * limit;
+
+    // Optional status filter
+    const filter: any = { brandId };
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    // Count total documents for pagination
+    const total = await Promotion.countDocuments(filter);
+    
+    // Get promotions with brand details
+    const promotions = await Promotion.find(filter)
+      .populate('brandId', 'fullName username avatar email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    res.status(200).json({
+      success: true,
+      data: promotions,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Error getting promotions by brand ID:', error);
+    res.status(500);
+    throw new Error('Server error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+  }
+});
+
+/**
+ * @desc    Stop a promotion (change status to closed) - Admin only
+ * @route   PUT /api/promotions/admin/:id/stop
+ * @access  Private (admin only)
+ */
+export const stopPromotion = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  try {
+    const promotionId = req.params.id;
+
+    // Validate MongoDB ID format
+    if (!mongoose.isValidObjectId(promotionId)) {
+      res.status(400);
+      throw new Error('Invalid promotion ID format');
+    }
+
+    // Find the promotion
+    const promotion = await Promotion.findById(promotionId);
+    
+    if (!promotion) {
+      res.status(404);
+      throw new Error('Promotion not found');
+    }
+
+    // Check if promotion is already closed
+    if (promotion.status === 'closed') {
+      res.status(400);
+      throw new Error('Promotion is already closed');
+    }
+
+    // Update promotion status to closed
+    promotion.status = 'closed';
+    await promotion.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Promotion stopped successfully',
+      promotion
+    });
+  } catch (error) {
+    console.error('Error stopping promotion:', error);
+    res.status(500);
+    throw new Error('Server error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+  }
+});
+
+/**
  * @desc    Publish a promotion (change status to active)
  * @route   PUT /api/promotions/:id/publish
  * @access  Private (brand owner only)

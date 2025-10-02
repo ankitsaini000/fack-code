@@ -6,7 +6,9 @@ import {
   acceptOffer,
   rejectOffer,
   counterOffer,
-  getOfferById
+  getOfferById,
+  getCreatorOffers,
+  getBrandOffers
 } from '../controllers/offerController';
 import { protect } from '../middleware/auth';
 
@@ -20,6 +22,12 @@ router.get('/conversation/:conversationId', protect, getOffersByConversation);
 
 // Get user's offers (sent and received)
 router.get('/user', protect, getUserOffers);
+
+// Admin: Get all offers for a specific creator
+router.get('/admin/creator/:creatorId', protect, getCreatorOffers);
+
+// Admin: Get all offers for a specific brand
+router.get('/admin/brand/:brandId', protect, getBrandOffers);
 
 // Get a specific offer by ID
 router.get('/:offerId', protect, getOfferById);

@@ -51,4 +51,12 @@ export interface Order {
   };
   promotionType?: string; // Optional promotionType
   statusHistory?: Array<{status: string, date: string}>; // Add statusHistory
+  refundInfo?: {
+    reason: string;
+    amount: number;
+    method: string;
+    notes?: string;
+    processedAt: string;
+    processedBy: string;
+  };
 } 

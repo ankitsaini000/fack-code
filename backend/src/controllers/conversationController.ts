@@ -18,7 +18,7 @@ export const getConversations = asyncHandler(async (req: Request, res: Response)
     participants: userId,
     deletedFor: { $ne: userId }
   })
-    .populate('participants', 'fullName email avatar')
+    .populate('participants', 'fullName email avatar username')
     .sort({ lastMessageAt: -1 });
 
   // Format the response to be more user-friendly
@@ -58,7 +58,7 @@ export const getConversationById = asyncHandler(async (req: Request, res: Respon
     _id: conversationId,
     participants: userId,
     deletedFor: { $ne: userId }
-  }).populate('participants', 'fullName email avatar');
+  }).populate('participants', 'fullName email avatar username');
 
   if (!conversation) {
     res.status(404);
@@ -117,7 +117,7 @@ export const createOrGetConversation = asyncHandler(async (req: Request, res: Re
   const existingConversation = await Conversation.findOne({
     participants: { $all: [userId, otherUserId] },
     deletedFor: { $ne: userId }
-  }).populate('participants', 'fullName email avatar');
+  }).populate('participants', 'fullName email avatar username');
 
   if (existingConversation) {
     // If conversation was deleted for other user, remove them from deletedFor

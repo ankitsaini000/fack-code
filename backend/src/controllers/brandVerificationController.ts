@@ -603,4 +603,161 @@ export const getBrandVerificationByUserId = asyncHandler(async (req, res) => {
     return;
   }
   res.status(200).json({ verificationRequest: verification });
+});
+
+// @desc    Verify individual document (Admin only)
+// @route   PUT /api/brand-verification/admin/:userId/verify
+// @access  Private (Admin)
+export const verifyDocument = asyncHandler(async (req: Request, res: Response) => {
+  const { userId } = req.params;
+  const { documentType, status, rejectionReason } = req.body;
+
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    res.status(400).json({ message: 'Invalid user ID' });
+    return;
+  }
+
+  const verification = await BrandVerification.findOne({ userId });
+  if (!verification) {
+    res.status(404).json({ message: 'No verification found for this user' });
+    return;
+  }
+
+  // Update the specific document status
+  const documentTypeLower = documentType.toLowerCase();
+  if (documentTypeLower.includes('pan')) {
+    verification.pan.status = status;
+    if (status === 'verified') {
+      verification.pan.verifiedAt = new Date();
+      verification.pan.rejectionReason = undefined;
+    } else if (status === 'rejected') {
+      verification.pan.rejectionReason = rejectionReason;
+    }
+  } else if (documentTypeLower.includes('gst')) {
+    verification.gst.status = status;
+    if (status === 'verified') {
+      verification.gst.verifiedAt = new Date();
+      verification.gst.rejectionReason = undefined;
+    } else if (status === 'rejected') {
+      verification.gst.rejectionReason = rejectionReason;
+    }
+  } else if (documentTypeLower.includes('id') || documentTypeLower.includes('proof')) {
+    verification.idProof.status = status;
+    if (status === 'verified') {
+      verification.idProof.verifiedAt = new Date();
+      verification.idProof.rejectionReason = undefined;
+    } else if (status === 'rejected') {
+      verification.idProof.rejectionReason = rejectionReason;
+    }
+  } else {
+    res.status(400).json({ message: 'Invalid document type' });
+    return;
+  }
+
+  await verification.save();
+
+  res.status(200).json({
+    success: true,
+    message: `${documentType} verification updated successfully`,
+    verification
+  });
+});
+
+// @desc    Verify all documents (Complete KYC - Admin only)
+// @route   PUT /api/brand-verification/admin/:userId/verify-all
+// @access  Private (Admin)
+export const verifyAllDocuments = asyncHandler(async (req: Request, res: Response) => {
+  const { userId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    res.status(400).json({ message: 'Invalid user ID' });
+    return;
+  }
+
+  const verification = await BrandVerification.findOne({ userId });
+  if (!verification) {
+    res.status(404).json({ message: 'No verification found for this user' });
+    return;
+  }
+
+  // Verify all documents
+  const now = new Date();
+  
+  if (verification.pan.documentUrl) {
+    verification.pan.status = 'verified';
+    verification.pan.verifiedAt = now;
+  }
+  
+  if (verification.gst.documentUrl) {
+    verification.gst.status = 'verified';
+    verification.gst.verifiedAt = now;
+  }
+  
+  if (verification.idProof.documentUrl) {
+    verification.idProof.status = 'verified';
+    verification.idProof.verifiedAt = now;
+  }
+
+  // Mark overall verification as complete
+  verification.overallStatus = 'verified';
+  verification.reviewedBy = req.user._id;
+  verification.reviewedAt = now;
+
+  await verification.save();
+
+  res.status(200).json({
+    success: true,
+    message: 'All documents verified successfully - KYC completed',
+    verification
+  });
+});
+
+// @desc    Reject all documents (Admin only)
+// @route   PUT /api/brand-verification/admin/:userId/reject-all
+// @access  Private (Admin)
+export const rejectAllDocuments = asyncHandler(async (req: Request, res: Response) => {
+  const { userId } = req.params;
+  const { rejectionReason } = req.body;
+
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    res.status(400).json({ message: 'Invalid user ID' });
+    return;
+  }
+
+  const verification = await BrandVerification.findOne({ userId });
+  if (!verification) {
+    res.status(404).json({ message: 'No verification found for this user' });
+    return;
+  }
+
+  // Reject all documents
+  const now = new Date();
+  
+  if (verification.pan.documentUrl) {
+    verification.pan.status = 'rejected';
+    verification.pan.rejectionReason = rejectionReason;
+  }
+  
+  if (verification.gst.documentUrl) {
+    verification.gst.status = 'rejected';
+    verification.gst.rejectionReason = rejectionReason;
+  }
+  
+  if (verification.idProof.documentUrl) {
+    verification.idProof.status = 'rejected';
+    verification.idProof.rejectionReason = rejectionReason;
+  }
+
+  // Mark overall verification as rejected
+  verification.overallStatus = 'rejected';
+  verification.reviewedBy = req.user._id;
+  verification.reviewedAt = now;
+
+  await verification.save();
+
+  res.status(200).json({
+    success: true,
+    message: 'All documents rejected successfully',
+    verification
+  });
 }); 

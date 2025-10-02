@@ -47,6 +47,7 @@ import creatorBankAccountRoutes from './routes/creatorBankAccountRoutes';
 import searchHistoryRoutes from './routes/searchHistoryRoutes';
 import phoneAuthRoutes from './routes/phoneAuthRoutes';
 import paymentVerificationRoutes from './routes/paymentVerificationRoutes';
+import cancelRequestRoutes from './routes/cancelRequestRoutes';
 
 // Load environment variables
 dotenv.config();
@@ -195,6 +196,8 @@ app.use('/api/social-media-preferences', socialMediaPreferenceRoutes);
 app.use('/api/creator-bank-accounts', creatorBankAccountRoutes);
 app.use('/api/search-history', searchHistoryRoutes);
 app.use('/api/payment-verification', paymentVerificationRoutes);
+app.use('/api/cancel-requests', cancelRequestRoutes);
+console.log('Cancel request routes registered at: /api/cancel-requests');
 
 // Add debug logging for the route path
 console.log('Mounting creator-dashboard routes at: /api/creator-dashboard');

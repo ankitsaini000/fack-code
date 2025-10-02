@@ -50,4 +50,8 @@ router.get('/:userId', auth_1.protect, brandVerificationController_1.getBrandVer
 router.get('/admin/all', auth_1.protect, auth_1.admin, brandVerificationController_1.getAllBrandVerifications);
 router.get('/admin/:id', auth_1.protect, auth_1.admin, brandVerificationController_1.getBrandVerificationById);
 router.put('/admin/:id/status', auth_1.protect, auth_1.admin, brandVerificationController_1.updateVerificationStatus);
+// Admin verification routes
+router.put('/admin/:userId/verify', auth_1.protect, auth_1.admin, brandVerificationController_1.verifyDocument);
+router.put('/admin/:userId/verify-all', auth_1.protect, auth_1.admin, brandVerificationController_1.verifyAllDocuments);
+router.put('/admin/:userId/reject-all', auth_1.protect, auth_1.admin, brandVerificationController_1.rejectAllDocuments);
 exports.default = router;

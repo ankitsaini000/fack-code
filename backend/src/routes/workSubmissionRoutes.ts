@@ -5,7 +5,8 @@ import {
   getBrandSubmissions,
   releasePayment,
   getAllWorkSubmissionsAdmin,
-  getWorkSubmissionById
+  getWorkSubmissionById,
+  getWorkSubmissionsByBrandId
 } from '../controllers/workSubmissionController';
 
 const router = express.Router();
@@ -18,8 +19,9 @@ router.get('/brand', authorize('brand'), getBrandSubmissions);
 router.put('/:submissionId/status', authorize('brand'), updateSubmissionStatus);
 router.post('/:submissionId/release-payment', authorize('brand'), releasePayment);
 
-// Admin route
+// Admin routes
 router.get('/admin/all', protect, getAllWorkSubmissionsAdmin);
+router.get('/admin/brand/:brandId', protect, getWorkSubmissionsByBrandId);
 // Single work submission by ID
 router.get('/:id', protect, getWorkSubmissionById);
 

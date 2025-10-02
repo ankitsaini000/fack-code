@@ -43,7 +43,7 @@ const notificationSchema = new mongoose_1.Schema({
     },
     type: {
         type: String,
-        enum: ['message', 'like', 'order', 'promotion', 'quote_request', 'quote_accepted', 'quote_rejected'],
+        enum: ['message', 'like', 'order', 'promotion', 'quote_request', 'quote_accepted', 'quote_rejected', 'cancel_request'],
         required: true,
         default: 'message'
     },

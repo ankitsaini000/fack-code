@@ -37,8 +37,9 @@ const mongoose_1 = __importStar(require("mongoose"));
 const CustomQuoteRequestSchema = new mongoose_1.Schema({
     requesterId: { type: mongoose_1.default.Schema.Types.ObjectId, ref: 'User', required: true },
     creatorId: { type: mongoose_1.default.Schema.Types.ObjectId, ref: 'User', required: true },
-    promotionType: { type: String, required: true },
-    campaignObjective: { type: String, required: true },
+    features: { type: [String], default: [] },
+    campaignObjective: { type: String, default: 'Brand Awareness' },
+    promotionType: { type: String, default: 'Sponsored Content' },
     platformPreference: { type: [String], default: [] },
     contentFormat: { type: [String], default: [] },
     contentGuidelines: { type: String, required: true },

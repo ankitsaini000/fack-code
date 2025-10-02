@@ -3,8 +3,9 @@ import mongoose, { Document, Schema } from 'mongoose';
 export interface ICustomQuoteRequest extends Document {
   requesterId: mongoose.Schema.Types.ObjectId; // User requesting the quote (brand)
   creatorId: mongoose.Schema.Types.ObjectId; // Creator for whom the quote is requested
-  promotionType: string; // e.g., "Social Media Post", "Video Integration", "Event Appearance"
+  features: string[]; // Custom features requested by the brand
   campaignObjective: string; // e.g., "Brand Awareness", "Lead Generation", "Sales"
+  promotionType: string; // e.g., "Product Review", "Brand Awareness", "Product Launch", etc.
   platformPreference: string[]; // e.g., ["Instagram", "TikTok", "YouTube"]
   contentFormat: string[]; // e.g., ["Video", "Image", "Carousel", "Story"]
   contentGuidelines: string; // Detailed description of content expectations
@@ -45,8 +46,9 @@ export interface ICustomQuoteRequest extends Document {
 const CustomQuoteRequestSchema: Schema = new Schema({
   requesterId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   creatorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  promotionType: { type: String, required: true },
-  campaignObjective: { type: String, required: true },
+  features: { type: [String], default: [] },
+  campaignObjective: { type: String, default: 'Brand Awareness' },
+  promotionType: { type: String, default: 'Sponsored Content' },
   platformPreference: { type: [String], default: [] },
   contentFormat: { type: [String], default: [] },
   contentGuidelines: { type: String, required: true },

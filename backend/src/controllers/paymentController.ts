@@ -82,11 +82,23 @@ export const processPayment = asyncHandler(async (req: AuthenticatedRequest, res
 
   await payment.save();
 
-  // Update order payment status
+  // Update order payment status and store payment information
   order.paymentStatus = 'paid';
   order.paymentDate = new Date();
   order.status = 'in_progress';
+  order.paymentId = payment._id;
+  
   await order.save();
+
+  // Store additional payment information in order using $set
+  await Order.findByIdAndUpdate(order._id, {
+    $set: {
+      paymentTransactionId: payment.transactionId,
+      paymentStatus: payment.status,
+      paymentMethod: payment.paymentMethod,
+      paymentDetails: payment.paymentDetails
+    }
+  });
 
   // Create notification for creator about payment received
   try {
@@ -262,6 +274,46 @@ export const getUserPaymentHistory = asyncHandler(async (req: Request, res: Resp
     .limit(10);
 
   res.json(payments);
+});
+
+// @desc    Get all payments for a specific brand (Admin only)
+// @route   GET /api/payments/admin/brand/:brandId
+// @access  Private (Admin only)
+export const getPaymentsByBrandId = asyncHandler(async (req: Request, res: Response) => {
+  if (req.user?.role !== 'admin') {
+    res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+    return;
+  }
+
+  const { brandId } = req.params;
+  
+  if (!brandId) {
+    res.status(400).json({ message: 'Brand ID is required' });
+    return;
+  }
+
+  // Find payments for this brand through orders
+  // The brand is represented by the 'client' field in the Order model
+  const payments = await Payment.find()
+    .populate({
+      path: 'order',
+      select: 'service amount status description orderID client creator',
+      populate: [
+        { path: 'client', select: 'fullName email username avatar' },
+        { path: 'creator', select: 'fullName email username avatar' }
+      ]
+    })
+    .populate('user', 'fullName email username avatar role')
+    .sort('-createdAt');
+
+  // Filter payments for this specific brand (client in the order)
+  const brandPayments = payments.filter((payment: any) => 
+    payment.order?.client?._id?.toString() === brandId ||
+    payment.order?.client?.toString() === brandId ||
+    payment.user?._id?.toString() === brandId
+  );
+
+  res.json({ success: true, data: brandPayments });
 });
 
 // @desc    Create Razorpay order

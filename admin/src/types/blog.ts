@@ -1,5 +1,6 @@
 export interface BlogPost {
   id: string;
+  _id?: string; // MongoDB uses _id, but we'll also support id for compatibility
   title: string;
   content: string;
   excerpt: string;

@@ -98,6 +98,8 @@ router.put('/admin/:username/reactivate', creatorController.reactivateCreator);
 router.get('/admin/suspended', creatorController.getSuspendedCreators);
 // Order related routes (requires creator role)
 router.post('/orders/:orderId/accept', authMiddleware_1.protect, (0, authMiddleware_1.authorize)(['creator']), creatorController.acceptOrder);
+// Submitted work routes (requires creator role)
+router.get('/submitted-work', authMiddleware_1.protect, (0, authMiddleware_1.authorize)(['creator']), creatorController.getSubmittedWork);
 router.post('/upload-profile-image', authMiddleware_1.protect, upload.single('profileImage'), creatorController.uploadProfileImage);
 router.post('/force-update-completeness', authMiddleware_1.protect, creatorController.forceUpdateCompleteness);
 // Add dashboard impression route
